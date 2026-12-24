@@ -1,0 +1,26 @@
+/* Planc Medium */
+@font-face {
+  font-family: "GEC Good Eye";
+  src: url("/fonts/intro/good-eye.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+}
+
+/* IvyOra Display Medium Italic */
+@font-face {
+  font-family: "GEC Club";
+  src: url("/fonts/intro/club.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: italic;
+}
+
+.xmas-logo-good {
+  font-family: "GEC Good Eye", Inter, Arial, sans-serif;
+  font-weight: 800;
+}
+
+.xmas-logo-club {
+  font-family: "GEC Club", Georgia, serif;
+  font-style: italic;
+  font-weight: 400;
+}

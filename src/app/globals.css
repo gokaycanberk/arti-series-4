@@ -133,6 +133,11 @@ body {
   font-family: var(--font-sans);
 }
 
+/* Siyah giriş yüklenirken beyaz zemin parlamasın */
+body:has(#intro-section) {
+  --background: #000000;
+}
+
 body[data-intro-active="true"] header {
   display: none;
 }

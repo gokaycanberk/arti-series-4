@@ -6,112 +6,50 @@ import { useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import FloatingLogos from "@/components/FloatingLogos";
+import XmasLogo from "@/components/intro/XmasLogo";
+import XmasSnow from "@/components/intro/XmasSnow";
+import { LOGO_ASPECT } from "@/components/intro/xmasIntroConfig";
 import PressButton from "@/components/PressButton";
 
-/** Figma Desktop-213 — referans MacBook viewport'unda tasarlanan px değerleri */
+/**
+ * Giriş yerleşimi — good-eye-club-giris.html (1440×900 sahne).
+ * Aşağıdaki tüm px değerleri introScale ile çarpılır.
+ */
+const INTRO_SCENE_W = 1440;
+const INTRO_SCENE_H = 900;
+/** WELCOME + TO THE + logo bloğunun toplam yüksekliği (sahnede ortalı) */
+const INTRO_BLOCK_H = 753;
+/** Satır arası ve yazı ↔ logo boşluğu */
+const INTRO_GAP = 29;
+/** Boşluklar dışında kalan yükseklikte yazının payı */
+const INTRO_TEXT_SHARE = 0.415;
+/** Planc Bold büyük harf yüksekliği / font boyutu */
+const PLANC_CAP_RATIO = 0.705;
+
+const INTRO_ROOM = INTRO_BLOCK_H - INTRO_GAP * 2;
+const INTRO_CAP = (INTRO_ROOM * INTRO_TEXT_SHARE) / 2;
+const INTRO_FONT_PX = INTRO_CAP / PLANC_CAP_RATIO;
+const INTRO_LOGO_H = INTRO_ROOM - INTRO_CAP * 2;
+const INTRO_LOGO_W = INTRO_LOGO_H / LOGO_ASPECT;
+
+/** Son konumlar — ekran merkezine göre (yazılarda baseline, logoda merkez) */
 const INTRO_FINAL_Y = {
-  welcome: -297,
-  tothe: -81,
-  logo: 180,
+  welcome: -INTRO_BLOCK_H / 2 + INTRO_CAP,
+  tothe: -INTRO_BLOCK_H / 2 + INTRO_CAP * 2 + INTRO_GAP,
+  logo: (INTRO_BLOCK_H - INTRO_LOGO_H) / 2,
 } as const;
 
-/** Referans viewport (kompozisyonun "tam boy" göründüğü MacBook ölçüsü) */
-const INTRO_REF_W = 1500;
-const INTRO_REF_H = 820;
-/** Küçük ekranda küçülür, büyük ekranda orantılı büyür ama tavanda durur */
-const INTRO_MIN_SCALE = 0.5;
-const INTRO_MAX_SCALE = 1.2;
+/** Açılış ölçeği — eğik logoda şapkanın ucu ekrana sığacak kadar */
+const INTRO_LOGO_START_SCALE = 1.05;
 
-/**
- * Tüm intro kompozisyonu (metin + aralık + logo) tek faktörle ölçeklenir.
- * En-boy oranından bağımsız kalması için genişlik/yükseklik oranının küçüğü alınır.
- */
+/** Artı işareti — açılışta logonun arkasında kalır */
+const INTRO_PLUS_SIZE = 64;
+const INTRO_PLUS_STROKE = 1.5;
+const INTRO_PLUS_Y = INTRO_BLOCK_H / 2 - 40;
+
+/** Sahne ekrana orantılı sığar */
 function computeIntroScale(viewportW: number, viewportH: number): number {
-  const raw = Math.min(viewportW / INTRO_REF_W, viewportH / INTRO_REF_H);
-  return Math.max(INTRO_MIN_SCALE, Math.min(raw, INTRO_MAX_SCALE));
-}
-
-/** Referans font (px) — introScale ile çarpılır */
-const INTRO_FONT_PX = 210;
-/** Referans logo genişliği (px) — introScale ile çarpılır */
-const INTRO_LOGO_W = 480;
-/** Eşit boşluk / harf görsel yüksekliği oranı — tüm aralıklar bu değere eşit */
-const INTRO_GAP_RATIO = 0.62;
-const INTRO_LOGO_SRC = "/layers/goodeyelogo.gif";
-
-type LogoBounds = { topRatio: number; bottomRatio: number; aspect: number };
-let logoBoundsPromise: Promise<LogoBounds | null> | null = null;
-
-/** Logonun görünür (saydam olmayan) dikey sınırlarını alfa taramasıyla ölç */
-function getLogoVisibleBounds(): Promise<LogoBounds | null> {
-  if (logoBoundsPromise) return logoBoundsPromise;
-  logoBoundsPromise = new Promise((resolve) => {
-    if (typeof window === "undefined") return resolve(null);
-    const img = new window.Image();
-    img.onload = () => {
-      const w = img.naturalWidth;
-      const h = img.naturalHeight;
-      if (!w || !h) return resolve(null);
-      const canvas = document.createElement("canvas");
-      canvas.width = w;
-      canvas.height = h;
-      const ctx = canvas.getContext("2d");
-      if (!ctx) return resolve(null);
-      ctx.drawImage(img, 0, 0);
-      let data: Uint8ClampedArray;
-      try {
-        data = ctx.getImageData(0, 0, w, h).data;
-      } catch {
-        return resolve(null);
-      }
-      const alpha = (x: number, y: number) => data[(y * w + x) * 4 + 3] ?? 0;
-      let top = -1;
-      let bottom = -1;
-      for (let y = 0; y < h && top < 0; y++) {
-        for (let x = 0; x < w; x++) {
-          if (alpha(x, y) > 16) {
-            top = y;
-            break;
-          }
-        }
-      }
-      for (let y = h - 1; y >= 0 && bottom < 0; y--) {
-        for (let x = 0; x < w; x++) {
-          if (alpha(x, y) > 16) {
-            bottom = y;
-            break;
-          }
-        }
-      }
-      if (top < 0 || bottom < 0) return resolve(null);
-      resolve({ topRatio: top / h, bottomRatio: (bottom + 1) / h, aspect: h / w });
-    };
-    img.onerror = () => resolve(null);
-    img.src = INTRO_LOGO_SRC;
-  });
-  return logoBoundsPromise;
-}
-
-let introTextCanvas: HTMLCanvasElement | null = null;
-
-/** Metnin baseline üstü/altı gerçek görsel yüksekliğini (px) ölç */
-function measureTextVisual(
-  text: string,
-  fontWeight: string,
-  fontSizePx: number,
-  fontFamily: string,
-): { ascent: number; descent: number } | null {
-  if (typeof document === "undefined") return null;
-  if (!introTextCanvas) introTextCanvas = document.createElement("canvas");
-  const ctx = introTextCanvas.getContext("2d");
-  if (!ctx) return null;
-  ctx.font = `${fontWeight} ${fontSizePx}px ${fontFamily}`;
-  ctx.textBaseline = "alphabetic";
-  const m = ctx.measureText(text);
-  const ascent = m.actualBoundingBoxAscent;
-  const descent = m.actualBoundingBoxDescent;
-  if (!Number.isFinite(ascent) || !Number.isFinite(descent)) return null;
-  return { ascent, descent };
+  return Math.min(viewportW / INTRO_SCENE_W, viewportH / INTRO_SCENE_H);
 }
 
 /** Elemanın baseline'ının viewport y konumu (mevcut transform dahil) */
@@ -130,7 +68,8 @@ export default function HomePage() {
   const introRef = useRef<HTMLDivElement>(null);
   const welcomeRef = useRef<HTMLHeadingElement>(null);
   const totheRef = useRef<HTMLHeadingElement>(null);
-  const logoRef = useRef<HTMLImageElement>(null);
+  const logoRef = useRef<HTMLDivElement>(null);
+  const logoRimRef = useRef(0);
   const topLogoRef = useRef<HTMLImageElement>(null);
   const rotatingLineRef = useRef<HTMLDivElement>(null);
 
@@ -185,7 +124,7 @@ export default function HomePage() {
     gsap.set(logo, {
       ...centerStack,
       rotation: -25,
-      scale: 1.4,
+      scale: INTRO_LOGO_START_SCALE,
       transformOrigin: "center center",
       force3D: true,
     });
@@ -200,49 +139,18 @@ export default function HomePage() {
     let cancelled = false;
     let tl: gsap.core.Timeline | null = null;
 
-    /**
-     * Üç eşit boşluk (üst → WELCOME, WELCOME → TO THE, TO THE → logo) verecek
-     * final y offset'lerini gerçek görsel ölçümlerden hesapla. Kompozisyon üstten
-     * sabitlenir; böylece boşluklar her ekran boyutunda eşit kalır.
-     */
-    const computeTargets = (bounds: LogoBounds | null) => {
+    /** Son y offset'leri — yazılar gerçek baseline ölçümüne göre oturtulur */
+    const computeTargets = () => {
       const scale = computeIntroScale(window.innerWidth, window.innerHeight);
-      const fallback = {
-        welcomeY: INTRO_FINAL_Y.welcome * scale,
-        totheY: INTRO_FINAL_Y.tothe * scale,
+      // Panele göre ölç — sayfa geçişindeki (template.tsx) kayma sonucu bozmasın
+      const panel = intro.getBoundingClientRect();
+      const centerY = panel.top + panel.height / 2;
+      return {
+        welcomeY:
+          centerY + INTRO_FINAL_Y.welcome * scale - measureBaselineY(welcome),
+        totheY: centerY + INTRO_FINAL_Y.tothe * scale - measureBaselineY(tothe),
         logoY: INTRO_FINAL_Y.logo * scale,
       };
-      if (!bounds) return fallback;
-
-      const fontPx = INTRO_FONT_PX * scale;
-      const cs = window.getComputedStyle(welcome);
-      const wM = measureTextVisual("WELCOME", cs.fontWeight, fontPx, cs.fontFamily);
-      const tM = measureTextVisual("TO THE", cs.fontWeight, fontPx, cs.fontFamily);
-      if (!wM || !tM) return fallback;
-
-      const b0w = measureBaselineY(welcome);
-      const b0t = measureBaselineY(tothe);
-      if (!Number.isFinite(b0w) || !Number.isFinite(b0t)) return fallback;
-
-      const centerY = window.innerHeight / 2;
-      const gap = INTRO_GAP_RATIO * (wM.ascent + wM.descent);
-
-      const welcomeVisualTop = gap;
-      const welcomeY = welcomeVisualTop + wM.ascent - b0w;
-
-      const totheVisualTop = welcomeVisualTop + wM.ascent + wM.descent + gap;
-      const totheY = totheVisualTop + tM.ascent - b0t;
-
-      const totheVisualBottom = totheVisualTop + tM.ascent + tM.descent;
-      const logoVisibleTop = totheVisualBottom + gap;
-
-      const displayW = INTRO_LOGO_W * scale;
-      const displayH = displayW * bounds.aspect;
-      const logoVisibleTopAt0 =
-        centerY - displayH / 2 + bounds.topRatio * displayH;
-      const logoY = logoVisibleTop - logoVisibleTopAt0;
-
-      return { welcomeY, totheY, logoY };
     };
 
     const build = async () => {
@@ -251,10 +159,9 @@ export default function HomePage() {
       } catch {
         /* font API yoksa devam */
       }
-      const bounds = await getLogoVisibleBounds();
       if (cancelled) return;
 
-      const { welcomeY, totheY, logoY } = computeTargets(bounds);
+      const { welcomeY, totheY, logoY } = computeTargets();
 
       tl = gsap.timeline({ delay: 1.2 });
 
@@ -323,21 +230,19 @@ export default function HomePage() {
           aria-hidden={introComplete}
         >
           <div className="absolute inset-0 flex items-center justify-center">
-            {/* eslint-disable-next-line @next/next/no-img-element -- GSAP animates this logo directly */}
-            <img
+            <XmasLogo
               ref={logoRef}
+              rimRef={logoRimRef}
               id="intro-logo"
-              src="/layers/goodeyelogo.gif"
-              alt="Good Eye Club"
-              className="pointer-events-none absolute left-1/2 top-1/2 z-10 select-none will-change-transform"
+              className="pointer-events-none absolute left-1/2 top-1/2 z-10 max-w-none select-none will-change-transform"
               style={{
                 width: `${INTRO_LOGO_W * introScale}px`,
-                height: "auto",
-                transform: "translate(-50%, -50%) rotate(-25deg) scale(1.4)",
+                height: `${INTRO_LOGO_W * introScale * LOGO_ASPECT}px`,
+                transform: `translate(-50%, -50%) rotate(-25deg) scale(${INTRO_LOGO_START_SCALE})`,
               }}
             />
 
-            {/* Yazı grubu tek katman olarak GIF ile difference alır;
+            {/* Yazı grubu tek katman olarak logo ile difference alır;
                 grup içinde WELCOME/TO THE birbiriyle etkileşmez */}
             <div
               className="absolute inset-0 z-20"
@@ -346,7 +251,7 @@ export default function HomePage() {
               <h1
                 ref={welcomeRef}
                 id="welcome-text"
-                className="font-planc absolute left-1/2 top-1/2 select-none whitespace-nowrap text-center font-bold text-[#FFFFFF] will-change-transform"
+                className="font-planc absolute left-1/2 top-1/2 select-none whitespace-nowrap text-center font-bold text-[#e4e4e4] will-change-transform"
                 style={{
                   fontSize: `${INTRO_FONT_PX * introScale}px`,
                   lineHeight: 0.93,
@@ -359,7 +264,7 @@ export default function HomePage() {
               <h2
                 ref={totheRef}
                 id="tothe-text"
-                className="font-planc absolute left-1/2 top-1/2 select-none whitespace-nowrap text-center font-bold text-[#FFFFFF] will-change-transform"
+                className="font-planc absolute left-1/2 top-1/2 select-none whitespace-nowrap text-center font-bold text-[#e4e4e4] will-change-transform"
                 style={{
                   fontSize: `${INTRO_FONT_PX * introScale}px`,
                   lineHeight: 0.93,
@@ -372,30 +277,28 @@ export default function HomePage() {
           </div>
 
           <div
-            className="absolute bottom-[50px] left-1/2"
-            style={{ transform: "translateX(-50%)" }}
+            className="absolute left-1/2 flex items-center justify-center"
+            style={{
+              top: `calc(50% + ${INTRO_PLUS_Y * introScale}px)`,
+              width: `${INTRO_PLUS_SIZE * introScale}px`,
+              height: `${INTRO_PLUS_SIZE * introScale}px`,
+              transform: "translate(-50%, -50%)",
+            }}
           >
             <div
-              className="relative flex items-center justify-center"
-              style={{ width: "40px", height: "40px" }}
-            >
-              <div
-                id="vertical-line"
-                className="absolute bg-white"
-                style={{ width: "1px", height: "40px" }}
-              />
-              <div
-                ref={rotatingLineRef}
-                id="rotating-line"
-                className="absolute bg-white"
-                style={{
-                  width: "1px",
-                  height: "40px",
-                  transform: "rotate(0deg)",
-                }}
-              />
-            </div>
+              id="vertical-line"
+              className="absolute h-full bg-white"
+              style={{ width: `${INTRO_PLUS_STROKE * introScale}px` }}
+            />
+            <div
+              ref={rotatingLineRef}
+              id="rotating-line"
+              className="absolute h-full bg-white"
+              style={{ width: `${INTRO_PLUS_STROKE * introScale}px` }}
+            />
           </div>
+
+          <XmasSnow logoRef={logoRef} rimRef={logoRimRef} />
         </div>
       )}
 

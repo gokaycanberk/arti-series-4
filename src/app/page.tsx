@@ -415,7 +415,7 @@ export default function HomePage() {
 
         <FloatingLogos active={introComplete} />
 
-        <div className="relative z-10 mx-auto flex min-h-[calc(100vh-12rem)] max-w-[500px] flex-col items-center justify-center gap-10 pt-16 text-center">
+        <div className="pointer-events-none relative z-10 mx-auto flex min-h-[calc(100vh-12rem)] max-w-[500px] flex-col items-center justify-center gap-10 pt-16 text-center">
           <p className="text-sm leading-relaxed text-[#1A1A1A] md:text-base md:leading-[1.6]">
             Gorem ipsum dolor sit amet, consectetur adipiscing elit. Etiam eu
             turpis molestie, dictum est a, mattis tellus. Sed dignissim, metus
@@ -423,12 +423,14 @@ export default function HomePage() {
             Aliquam in elementum tellus. Etiam eu turpis
           </p>
 
-          <PressButton
-            label="CHALLENGE ACCEPTED!"
-            onClick={() => router.push("/onboarding")}
-            width={260}
-            height={44}
-          />
+          <div className="pointer-events-auto relative z-30">
+            <PressButton
+              label="CHALLENGE ACCEPTED!"
+              onClick={() => router.push("/onboarding")}
+              width={260}
+              height={44}
+            />
+          </div>
         </div>
 
         <div className="fixed bottom-6 right-6 z-60 flex flex-col items-end gap-0.5">

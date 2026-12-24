@@ -12,14 +12,16 @@ interface FloatingLogosProps {
 
 /** Her logonun fizik durumu (offset px) */
 interface LogoState {
-  /** Sürükleme / bırakma merkezi — geri çekilmez */
+  /** Bırakıldığı nokta — süzülme bunun etrafında sürer, geri çekilmez */
   baseX: number;
   baseY: number;
   x: number;
   y: number;
-  /** Bırakış sonrası kısa coast */
+  /** Fırlatma sonrası kalan hız (px/s) */
   vx: number;
   vy: number;
+  /** Süzülmenin (yeniden) başladığı an — genlik buradan yumuşakça açılır */
+  floatStart: number;
   rot: number;
   vrot: number;
   ampX: number;
@@ -35,19 +37,28 @@ interface LogoState {
   grabY: number;
   grabClientX: number;
   grabClientY: number;
-  lastClientX: number;
-  lastClientY: number;
-  lastMoveT: number;
 }
 
 const ROT_SPRING = 3.6;
 const ROT_DAMPING = 2.2;
 const RAMP_SECONDS = 2;
-/** Bırakış fırlatması — çok hafif */
-const THROW_SCALE = 0.16;
-const MAX_THROW = 220; // px/s
-const THROW_DAMPING = 5.5;
-const THROW_SPIN = 0.008;
+
+/** Fırlatma — bırakınca hıza göre en fazla ~2 cm daha süzülür, geri dönmez */
+const THROW_MAX_PX = 80;
+/** Bu hızda (px/s) menzilin yaklaşık %63'üne ulaşılır */
+const THROW_SPEED_REF = 1400;
+/** Yavaşlama süresi sabiti (sn) — büyüdükçe daha "boşlukta" durur */
+const THROW_TAU = 0.4;
+/** Yatay fırlatmanın dönüşe katkısı */
+const THROW_SPIN = 0.06;
+/** Bırakma hızı son bu kadar ms'lik hareketten ölçülür */
+const THROW_SAMPLE_MS = 80;
+
+interface PointerSample {
+  x: number;
+  y: number;
+  t: number;
+}
 
 function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
@@ -63,6 +74,7 @@ function makeState(index: number): LogoState {
     y: 0,
     vx: 0,
     vy: 0,
+    floatStart: 0,
     rot: 0,
     vrot: 0,
     ampX: 18 + (seed % 3) * 7,
@@ -78,21 +90,19 @@ function makeState(index: number): LogoState {
     grabY: 0,
     grabClientX: 0,
     grabClientY: 0,
-    lastClientX: 0,
-    lastClientY: 0,
-    lastMoveT: 0,
   };
 }
 
 function floatOffset(
   s: LogoState,
   elapsed: number,
-  ramp: number,
 ): { fx: number; fy: number; fr: number } {
+  const ramp = clamp((elapsed - s.floatStart) / RAMP_SECONDS, 0, 1);
+  const rotRamp = clamp(elapsed / RAMP_SECONDS, 0, 1);
   return {
     fx: ramp * s.ampX * Math.sin(s.freqX * elapsed + s.phaseX),
     fy: ramp * s.ampY * Math.sin(s.freqY * elapsed + s.phaseY),
-    fr: ramp * s.ampRot * Math.sin(s.freqRot * elapsed + s.phaseRot),
+    fr: rotRamp * s.ampRot * Math.sin(s.freqRot * elapsed + s.phaseRot),
   };
 }
 
@@ -106,7 +116,7 @@ export default function FloatingLogos({ active }: FloatingLogosProps) {
   const topZRef = useRef(HOME_GAME_LOGOS.length);
   const rafRef = useRef<number | null>(null);
   const elapsedRef = useRef(0);
-  const rampRef = useRef(0);
+  const samplesRef = useRef<PointerSample[]>([]);
 
   useEffect(() => {
     if (!active) return;
@@ -129,22 +139,20 @@ export default function FloatingLogos({ active }: FloatingLogosProps) {
       const dt = clamp((now - last) / 1000, 0, 0.05);
       last = now;
       elapsed += dt;
-      const ramp = clamp(elapsed / RAMP_SECONDS, 0, 1);
       elapsedRef.current = elapsed;
-      rampRef.current = ramp;
 
       for (let i = 0; i < states.length; i++) {
         const s = states[i]!;
-        const { fx, fy, fr } = floatOffset(s, elapsed, ramp);
+        const { fx, fy, fr } = floatOffset(s, elapsed);
 
         if (draggingRef.current !== i) {
-          if (Math.abs(s.vx) > 0.5 || Math.abs(s.vy) > 0.5) {
-            s.baseX += s.vx * dt;
-            s.baseY += s.vy * dt;
-            s.vx *= Math.exp(-THROW_DAMPING * dt);
-            s.vy *= Math.exp(-THROW_DAMPING * dt);
-            if (Math.abs(s.vx) < 0.5) s.vx = 0;
-            if (Math.abs(s.vy) < 0.5) s.vy = 0;
+          if (s.vx !== 0 || s.vy !== 0) {
+            const decay = Math.exp(-dt / THROW_TAU);
+            s.baseX += s.vx * THROW_TAU * (1 - decay);
+            s.baseY += s.vy * THROW_TAU * (1 - decay);
+            s.vx *= decay;
+            s.vy *= decay;
+            if (Math.hypot(s.vx, s.vy) < 0.5) s.vx = s.vy = 0;
           }
 
           s.x = s.baseX + fx;
@@ -182,16 +190,8 @@ export default function FloatingLogos({ active }: FloatingLogosProps) {
 
       s.x = s.grabX + (e.clientX - s.grabClientX);
       s.y = s.grabY + (e.clientY - s.grabClientY);
-
-      const now = performance.now();
-      const dt = (now - s.lastMoveT) / 1000;
-      if (dt > 0.001 && dt < 0.08) {
-        s.vx = (e.clientX - s.lastClientX) / dt;
-        s.vy = (e.clientY - s.lastClientY) / dt;
-      }
-      s.lastClientX = e.clientX;
-      s.lastClientY = e.clientY;
-      s.lastMoveT = now;
+      samplesRef.current.push({ x: e.clientX, y: e.clientY, t: e.timeStamp });
+      if (samplesRef.current.length > 32) samplesRef.current.shift();
 
       const el = itemRefs.current[i];
       const layer = HOME_GAME_LOGOS[i];
@@ -219,12 +219,29 @@ export default function FloatingLogos({ active }: FloatingLogosProps) {
       if (el) el.style.cursor = "grab";
       if (!s) return;
 
-      const { fx, fy } = floatOffset(s, elapsedRef.current, rampRef.current);
-      s.baseX = s.x - fx;
-      s.baseY = s.y - fy;
-      s.vx = clamp(s.vx * THROW_SCALE, -MAX_THROW, MAX_THROW);
-      s.vy = clamp(s.vy * THROW_SCALE, -MAX_THROW, MAX_THROW);
-      s.vrot += clamp(s.vx * THROW_SPIN, -40, 40);
+      // Bırakıldığı noktadan devam eder; süzülme sıfırdan yumuşakça açılır
+      s.baseX = s.x;
+      s.baseY = s.y;
+      s.floatStart = elapsedRef.current;
+
+      // Durup bırakılırsa pencerede hareket kalmaz → kayma olmaz
+      const recent = samplesRef.current.filter(
+        (p) => e.timeStamp - p.t <= THROW_SAMPLE_MS,
+      );
+      samplesRef.current = [];
+      const first = recent[0];
+      const end = recent[recent.length - 1];
+      if (e.type !== "pointerup" || !first || !end || first === end) return;
+
+      const dx = end.x - first.x;
+      const dy = end.y - first.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist === 0) return;
+      const speed = (dist / Math.max(e.timeStamp - first.t, 8)) * 1000;
+      const range = THROW_MAX_PX * (1 - Math.exp(-speed / THROW_SPEED_REF));
+      s.vx = ((dx / dist) * range) / THROW_TAU;
+      s.vy = ((dy / dist) * range) / THROW_TAU;
+      s.vrot += s.vx * THROW_SPIN;
     };
 
     window.addEventListener("pointermove", onMove);
@@ -259,15 +276,13 @@ export default function FloatingLogos({ active }: FloatingLogosProps) {
       el.style.zIndex = String(topZRef.current);
       el.style.cursor = "grabbing";
 
+      samplesRef.current = [];
+      s.vx = 0;
+      s.vy = 0;
       s.grabX = s.x;
       s.grabY = s.y;
       s.grabClientX = e.clientX;
       s.grabClientY = e.clientY;
-      s.lastClientX = e.clientX;
-      s.lastClientY = e.clientY;
-      s.lastMoveT = performance.now();
-      s.vx = 0;
-      s.vy = 0;
     };
 
   return (

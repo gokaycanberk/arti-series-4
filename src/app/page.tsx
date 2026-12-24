@@ -318,7 +318,8 @@ export default function HomePage() {
 
         <FloatingLogos active={introComplete} />
 
-        <div className="pointer-events-none relative z-10 mx-auto flex min-h-[calc(100vh-12rem)] max-w-[500px] flex-col items-center justify-center gap-10 pt-16 text-center">
+        {/* z-index verme: buton (z-30) logoların (z-20) üstünde kalmalı */}
+        <div className="pointer-events-none relative mx-auto flex min-h-[calc(100vh-12rem)] max-w-[500px] flex-col items-center justify-center gap-10 pt-16 text-center">
           <p className="text-sm leading-relaxed text-[#1A1A1A] md:text-base md:leading-[1.6]">
             Gorem ipsum dolor sit amet, consectetur adipiscing elit. Etiam eu
             turpis molestie, dictum est a, mattis tellus. Sed dignissim, metus

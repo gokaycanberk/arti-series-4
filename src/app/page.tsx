@@ -337,7 +337,8 @@ export default function HomePage() {
           </div>
         </div>
 
-        <div className="fixed bottom-6 right-6 z-60 flex flex-col items-end gap-0.5">
+        {/* Telefonda tek satır, ortada; bilgisayarda sağ altta iki satır */}
+        <div className="fixed bottom-6 left-1/2 z-60 flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap md:left-auto md:right-6 md:translate-x-0 md:flex-col md:items-end md:gap-0.5">
           <span className="text-[9px] text-[#999]">created by</span>
           <Link
             href="https://studyo.co"

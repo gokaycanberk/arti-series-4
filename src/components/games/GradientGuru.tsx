@@ -6,7 +6,9 @@ import DoneKeycap from "@/components/DoneKeycap";
 import { GameDescBox } from "@/components/GameDescBox";
 import { GameIntroOverlay } from "@/components/GameIntroOverlay";
 import { introPendingPhase, shouldSkipIntroCard } from "@/lib/gameIntro";
+import { sideInsetPx } from "@/lib/gameShellLayout";
 import { useGameIntroPlay } from "@/lib/useGameIntroPlay";
+import { useIsPhone } from "@/lib/useIsPhone";
 import ScoreSideReveal from "@/components/games/ScoreSideReveal";
 import {
   averageGradientMissPx,
@@ -51,6 +53,10 @@ const DOT_SIZE = 35;
 const DOT_R = DOT_SIZE / 2;
 const BOX_W_RATIO = 0.55;
 const BOX_H_RATIO = 0.6;
+/** Telefon — görsellerin oranı; kırpılmaz, doğru noktalar renklerle örtüşür */
+const PHONE_BOX_ASPECT = 16 / 9;
+/** Telefon — kutu, bilgi ve skor kutularından biraz uzaklaşır */
+const PHONE_STAGE_SHIFT = 32;
 const BRACKET_LEN = 24;
 const BRACKET_THICK = 1;
 /** Bracket outer offset so inner arms sit on the gradient border stroke */
@@ -98,8 +104,12 @@ let cachedBoxSize: { w: number; h: number } = SERVER_BOX_SIZE;
 function readBoxSizeSnapshot() {
   if (typeof window === "undefined") return SERVER_BOX_SIZE;
 
-  const w = Math.round(window.innerWidth * BOX_W_RATIO);
-  const h = Math.round(window.innerHeight * BOX_H_RATIO);
+  const vw = window.innerWidth;
+  const phone = vw < 768;
+  const w = Math.round(phone ? vw - sideInsetPx(vw) * 2 : vw * BOX_W_RATIO);
+  const h = Math.round(
+    phone ? w / PHONE_BOX_ASPECT : window.innerHeight * BOX_H_RATIO,
+  );
 
   if (cachedBoxSize.w === w && cachedBoxSize.h === h) {
     return cachedBoxSize;
@@ -170,6 +180,7 @@ export default function GradientGuru({
   /* ── State ── */
   const [phase, setPhase] = useState<Phase>("intro");
   const boxSize = useBoxSize();
+  const isPhone = useIsPhone();
   const [guesses, setGuesses] = useState<Point[]>([
     { x: 0.35, y: 0.35 },
     { x: 0.65, y: 0.65 },
@@ -634,7 +645,10 @@ export default function GradientGuru({
       {gameUiVisible ? (
         <>
       {/* ── Main Game Stage ── */}
-      <div className="absolute inset-0 flex min-h-0 flex-col">
+      <div
+        className="absolute inset-0 flex min-h-0 flex-col"
+        style={isPhone ? { paddingTop: PHONE_STAGE_SHIFT } : undefined}
+      >
         <div className="min-h-0 flex-1" />
         <div className="relative flex shrink-0 items-center justify-center">
         <div

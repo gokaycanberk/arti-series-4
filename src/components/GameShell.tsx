@@ -9,6 +9,7 @@ import {
   setAvatarEntranceX,
 } from "@/components/MarathonProgressBar";
 import {
+  PHONE_PANEL,
   SHELL_BAR_INSET_X,
   SHELL_CHROME_Z,
   SHELL_GAME_Z,
@@ -28,6 +29,7 @@ import {
 import { MARATHON_TOTAL_STEPS } from "@/lib/marathon";
 import { MARATHON_SCORE_DIGIT_COUNT } from "@/lib/scoreRing";
 import { TEST_MODE, onFinishRound } from "@/lib/testMode";
+import { useIsPhone } from "@/lib/useIsPhone";
 import { useSiteMenuOptional } from "@/components/site-menu";
 import { useGameStore } from "@/stores/gameStore";
 
@@ -230,7 +232,10 @@ export function GameShell({
     return `${m}:${s}`;
   };
 
-  const panelWidth = SHELL_SCORE_PANEL_WIDTH;
+  const isPhone = useIsPhone();
+  const panelWidth = isPhone
+    ? PHONE_PANEL.width
+    : `${SHELL_SCORE_PANEL_WIDTH}px`;
   const gameFade: React.CSSProperties = {
     opacity: gameHidden ? 0 : 1,
     visibility: gameHidden ? "hidden" : "visible",
@@ -239,8 +244,10 @@ export function GameShell({
       : undefined,
   };
   const scoreDigits = MARATHON_SCORE_DIGIT_COUNT;
-  const rowHeight = SHELL_SCORE_PANEL_ROW_HEIGHT;
-  const scoreFontSize = SHELL_SCORE_FONT_SIZE;
+  const rowHeight = isPhone
+    ? PHONE_PANEL.rowHeight
+    : SHELL_SCORE_PANEL_ROW_HEIGHT;
+  const scoreFontSize = isPhone ? PHONE_PANEL.fontSize : SHELL_SCORE_FONT_SIZE;
 
   return (
     <div className="absolute inset-0 flex flex-col bg-[#E8E8E8]">
@@ -313,7 +320,7 @@ export function GameShell({
             zIndex: SHELL_CHROME_Z,
             top: SHELL_PANEL_TOP,
             right: SHELL_PANEL_INSET_X,
-            gap: SHELL_SCORE_PANEL_GAP,
+            gap: isPhone ? PHONE_PANEL.gap : SHELL_SCORE_PANEL_GAP,
           }}
         >
           <div
@@ -321,7 +328,7 @@ export function GameShell({
             className="flex items-center justify-center"
             style={{
               backgroundColor: hexChipBg,
-              width: `${panelWidth}px`,
+              width: panelWidth,
               height: `${rowHeight}px`,
               border: SHELL_STROKE,
               boxSizing: "border-box",
@@ -352,7 +359,7 @@ export function GameShell({
           <div
             id="gs-score-digits"
             style={{
-              width: `${panelWidth}px`,
+              width: panelWidth,
               height: `${rowHeight}px`,
               border: SHELL_STROKE,
               boxSizing: "border-box",
@@ -387,7 +394,7 @@ export function GameShell({
           <div
             className="flex items-center justify-center"
             style={{
-              width: `${panelWidth}px`,
+              width: panelWidth,
               height: `${rowHeight}px`,
               backgroundColor: "transparent",
               fontFamily: "var(--font-planc), serif",

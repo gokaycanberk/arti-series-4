@@ -74,7 +74,7 @@ const MARATHON_GAMES: MarathonEntry[] = [
   {
     resetKey: "gradient-guru",
     name: "GRADIENT GURU",
-    duration: 45,
+    duration: 20,
     Component: GradientGuru,
   },
   {

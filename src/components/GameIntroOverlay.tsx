@@ -5,14 +5,16 @@ import { forwardRef, type CSSProperties } from "react";
 
 import PressButton from "@/components/PressButton";
 import {
-  INTRO_CARD_HEIGHT,
+  INTRO_CARD_H,
   INTRO_CARD_LOGO_H,
+  INTRO_CARD_MIN_TOP,
   INTRO_CARD_SECTION_GAP,
   INTRO_CARD_WIDTH,
   INTRO_CARD_Y_OFFSET,
   INTRO_PLAY_BUTTON_H,
   INTRO_PLAY_BUTTON_SLOT_H,
   INTRO_PLAY_BUTTON_W,
+  introCardOffset,
 } from "@/lib/gameIntro";
 import { getGameIntroBrand } from "@/lib/gameIntroBrands";
 import { SHELL_INK, SHELL_STROKE_WIDTH } from "@/lib/gameShellLayout";
@@ -64,9 +66,12 @@ export const GameIntroOverlay = forwardRef<HTMLDivElement, GameIntroOverlayProps
 
     return (
       <div
-        className={`absolute inset-0 z-30 flex items-center justify-center ${
+        className={`absolute inset-0 z-30 grid justify-items-center ${
           canInteract || playPressed ? "pointer-events-auto" : "pointer-events-none"
         } ${className}`}
+        style={{
+          gridTemplateRows: `minmax(${INTRO_CARD_MIN_TOP}, 1fr) auto minmax(0px, 1fr)`,
+        }}
       >
         <div
           ref={ref}
@@ -74,8 +79,9 @@ export const GameIntroOverlay = forwardRef<HTMLDivElement, GameIntroOverlayProps
           style={{
             opacity: 0,
             width: `min(${INTRO_CARD_WIDTH}px, 92vw)`,
-            height: `min(${INTRO_CARD_HEIGHT}px, calc(92vw * ${INTRO_CARD_HEIGHT / INTRO_CARD_WIDTH}))`,
-            marginTop: yOffset,
+            gridRow: 2,
+            height: INTRO_CARD_H,
+            marginTop: introCardOffset(yOffset),
             padding: "clamp(24px, 4vh, 40px) clamp(24px, 4vw, 56px)",
             ...style,
           }}

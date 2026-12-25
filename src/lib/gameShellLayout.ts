@@ -1,10 +1,15 @@
 /** Figma Desktop-75 shell ölçüleri */
 
 /** İlerleme çubuğu yatay kenar boşluğu */
-export const SHELL_BAR_INSET_X = 49;
+export const SHELL_BAR_INSET_X = "calc(var(--side-inset) - 1px)";
 
 /** Sol açıklama kutusu + sağ skor paneli yatay kenar boşluğu */
-export const SHELL_PANEL_INSET_X = 50;
+export const SHELL_PANEL_INSET_X = "var(--side-inset)";
+
+/** --side-inset'in px karşılığı (globals.css ile aynı) — yerleşim hesapları için */
+export function sideInsetPx(viewportW: number): number {
+  return viewportW < 768 ? 24 : 50;
+}
 
 /** Sol açıklama kutusu genişliği — Figma */
 export const DESC_BOX_WIDTH = 222;
@@ -56,6 +61,16 @@ export const SHELL_SCORE_FONT_SIZE = 16;
 /** Skor kutuları arası dikey boşluk */
 export const SHELL_SCORE_PANEL_GAP = 16;
 
+/** Telefon — bilgi ve skor kutuları ekranı ortadan paylaşır, aralarında boşluk kalır */
+export const PHONE_PANEL = {
+  width: "calc((100vw - 2 * var(--side-inset) - 12px) / 2)",
+  rowHeight: 32,
+  gap: 8,
+  fontSize: 13,
+  /** Üç satır + iki boşluk — bilgi kutusu da bu boyda */
+  stackHeight: 112,
+} as const;
+
 /** İki ok tuşu arası boşluk — DESC_BOX_WIDTH ile hizalı */
 export const ARROW_KEYCAP_GAP = 8;
 
@@ -91,14 +106,3 @@ export const SHELL_SCORE_PANEL_STACK_H =
  */
 export const SHELL_GAME_TOP_OFFSET =
   SHELL_PANEL_TOP + SHELL_SCORE_PANEL_STACK_H + 36;
-
-/**
- * Oyun alanında sekmeler / popup'lar için güvenli iç boşluk —
- * sol açıklama ve sağ skor panelinin yatay altında kalır.
- */
-export const SHELL_GAME_SAFE_INSET = {
-  top: 12,
-  left: SHELL_PANEL_INSET_X + 200,
-  right: SHELL_PANEL_INSET_X + SHELL_SCORE_PANEL_WIDTH + 24,
-  bottom: 80,
-} as const;

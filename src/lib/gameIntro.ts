@@ -19,8 +19,22 @@ export const INTRO_PLAY_BUTTON_SLOT_H = INTRO_PLAY_BUTTON_H + 24;
 /** Logo ↔ açıklama ↔ PLAY arası dikey boşluk (açıklama–PLAY referans) */
 export const INTRO_CARD_SECTION_GAP = "clamp(16px, 2.5vh, 28px)";
 
-/** Logo görsel yüksekliği — PNG alt boşluğu kırpılır */
-export const INTRO_CARD_LOGO_H = "clamp(64px, 10vh, 110px)";
+/** Logo görsel yüksekliği — PNG alt boşluğu kırpılır; dar ekranda ene göre küçülür */
+export const INTRO_CARD_LOGO_H = "min(clamp(64px, 10vh, 110px), 11vw)";
+
+/**
+ * Kart yüksekliği. 1024px altında elips oranından fazla uzar ki başlık, metin
+ * ve PLAY! içinde kalsın; üstünde Figma oranı aynen korunur.
+ */
+export const INTRO_CARD_H = `max(310px, min(${INTRO_CARD_HEIGHT}px, calc(92vw * ${INTRO_CARD_HEIGHT / INTRO_CARD_WIDTH} + max(0px, 1024px - 100vw) * 0.19)))`;
+
+/** Telefonda kart sağdaki skor kutularının altından başlar (768px üstünde 0) */
+export const INTRO_CARD_MIN_TOP = "clamp(0px, calc((768px - 100vw) * 99), 160px)";
+
+/** Oyun bazlı kaydırma telefonda uygulanmaz */
+export function introCardOffset(offset: number): string {
+  return `clamp(${offset}px, calc((767px - 100vw) * 99), 0px)`;
+}
 
 export const GAME_REVEAL_DURATION = 1.45;
 export const GAME_REVEAL_STAGGER = 0.28;

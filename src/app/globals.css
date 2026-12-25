@@ -105,6 +105,14 @@
   --accent: #ff4d00;
   --subtle-border: #e5e5e5;
   --font-planc: "Planc", sans-serif;
+  /* Yan kenar boşluğu — menü, oyun kutuları, alt logo (bkz. sideInsetPx) */
+  --side-inset: 50px;
+}
+
+@media (max-width: 767px) {
+  :root {
+    --side-inset: 24px;
+  }
 }
 
 @theme inline {

@@ -6,6 +6,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 import gsap from "gsap";
 import { GameDescBox } from "@/components/GameDescBox";
@@ -17,6 +18,12 @@ import {
   runGameContentReveal,
   shouldSkipIntroCard,
 } from "@/lib/gameIntro";
+import {
+  PHONE_PANEL,
+  SHELL_HEADER_HEIGHT,
+  SHELL_PANEL_TOP,
+  sideInsetPx,
+} from "@/lib/gameShellLayout";
 import { useGameIntroPlay } from "@/lib/useGameIntroPlay";
 import { usePageZoomGuard } from "@/lib/usePageZoomGuard";
 import {
@@ -71,6 +78,40 @@ const TARGET_WIDTH_RATIO = 1;
 const MEET_BOTTOM_RATIO = 0.92;
 const TRIANGLE_MEET_BOTTOM_RATIO = 0.98;
 
+/** Telefon — şekiller kutuların altı ile alt logo arasını doldurur */
+const PHONE_AREA_TOP = SHELL_PANEL_TOP + PHONE_PANEL.stackHeight + 24;
+const PHONE_AREA_BOTTOM = 64;
+const PHONE_SHAPE_GAP = 14;
+/** Telefon — kapanışta çift ekrandan geniştir, tepeler ortada kalır */
+const PHONE_REVEAL_WIDTH_RATIO = 1.8;
+/** Kapanışta ekranın alttan bu kadarı şekillerin (üstü puana kalır) */
+const PHONE_REVEAL_VISIBLE_RATIO = 0.31;
+
+function isPhoneWidth(w: number) {
+  return w < 768;
+}
+
+/** Telefonda ekrana göre, üstünde sabit; her zaman tam piksel */
+function readBaseSize(): number {
+  const { innerWidth: w, innerHeight: h } = window;
+  if (!isPhoneWidth(w)) return BASE_SIZE;
+  const areaW = w - sideInsetPx(w) * 2;
+  const areaH = h - SHELL_HEADER_HEIGHT - PHONE_AREA_TOP - PHONE_AREA_BOTTOM;
+  // Üst üste binmeden: ya alt alta ya yan yana sığan en büyük boy
+  const fit = Math.max((areaH - PHONE_SHAPE_GAP) / 2, (areaW - PHONE_SHAPE_GAP) / 2);
+  return Math.max(
+    BASE_SIZE,
+    Math.floor(Math.min(areaW * 0.58, fit, areaH)) - SIZE_DIFF,
+  );
+}
+
+function subscribeToResize(onChange: () => void) {
+  window.addEventListener("resize", onChange);
+  return () => window.removeEventListener("resize", onChange);
+}
+
+const readServerBaseSize = () => BASE_SIZE;
+
 function revealBottomClip(shape: RetinaVariation["shape"]) {
   return shape === "triangle" ? TRIANGLE_BOTTOM_CLIP_RATIO : BOTTOM_CLIP_RATIO;
 }
@@ -86,9 +127,10 @@ function computeRevealLayout(
   maxH: number,
   meetOverlap = 0,
   bottomClipRatio = BOTTOM_CLIP_RATIO,
+  widthRatio = TARGET_WIDTH_RATIO,
 ) {
   const effectiveW = totalW - meetOverlap;
-  const zoomScale = (bw * TARGET_WIDTH_RATIO) / effectiveW;
+  const zoomScale = (bw * widthRatio) / effectiveW;
   const scaledH = maxH * zoomScale;
   const visualCenterX = effectiveW / 2;
   const centerX = bw / 2 - visualCenterX;
@@ -160,8 +202,13 @@ export default function RetinaCheck({
     live: phase === "intro" || phase === "playing",
   });
   /** Tarayıcı zoom'u ne olursa olsun ekranda aynı boy */
-  const baseSize = BASE_SIZE * shapeScale;
-  const biggerSize = (BASE_SIZE + SIZE_DIFF) * shapeScale;
+  const screenBaseSize = useSyncExternalStore(
+    subscribeToResize,
+    readBaseSize,
+    readServerBaseSize,
+  );
+  const baseSize = screenBaseSize * shapeScale;
+  const biggerSize = (screenBaseSize + SIZE_DIFF) * shapeScale;
   const biggerSizeRef = useRef(biggerSize);
   const gsapControlsSize = phase === "reveal" || phase === "scored";
 
@@ -217,6 +264,25 @@ export default function RetinaCheck({
     const { bw, bh, safeLeft, safeTop } = metrics;
     const maxShape = biggerSizeRef.current;
 
+    if (isPhoneWidth(bw)) {
+      // Çapraz: biri sol üstte, diğeri sağ altta
+      const inset = sideInsetPx(bw);
+      const areaH = bh - PHONE_AREA_TOP - PHONE_AREA_BOTTOM;
+      const dy = Math.min(maxShape + PHONE_SHAPE_GAP * 2, areaH - maxShape);
+      gsap.set(pair, {
+        x: inset,
+        y: Math.round(PHONE_AREA_TOP + (areaH - maxShape - dy) / 2),
+        scale: 1,
+        transformOrigin: "50% 100%",
+      });
+      if (leftShapeRef.current) gsap.set(leftShapeRef.current, { x: 0, y: 0 });
+      gsap.set(right, {
+        x: Math.round(bw - inset * 2 - maxShape),
+        y: Math.round(dy),
+      });
+      return;
+    }
+
     const pairX = Math.min(
       Math.max(safeLeft, bw * 0.34),
       bw - maxShape * 2 - 48,
@@ -259,7 +325,12 @@ export default function RetinaCheck({
 
       const meetOverlap = getRevealMeetOverlap(variation.shape, leftW, rightW);
       const rightMeetX = leftW - meetOverlap;
-      const bottomClip = revealBottomClip(variation.shape);
+      const phone = isPhoneWidth(bw);
+      const widthRatio = phone ? PHONE_REVEAL_WIDTH_RATIO : TARGET_WIDTH_RATIO;
+      const phoneShapeH = (maxH * bw * widthRatio) / (totalW - meetOverlap);
+      const bottomClip = phone
+        ? Math.max(0, 1 - (bh * PHONE_REVEAL_VISIBLE_RATIO) / phoneShapeH)
+        : revealBottomClip(variation.shape);
       const meetBottomRatio = revealMeetBottomRatio(variation.shape);
 
       const { zoomScale, centerX, scaledH, effectiveW } = computeRevealLayout(
@@ -269,6 +340,7 @@ export default function RetinaCheck({
         maxH,
         meetOverlap,
         bottomClip,
+        widthRatio,
       );
 
       const scaledLeftW = Math.round(leftW * zoomScale);

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import gsap from "gsap";
 import ArrowKeycap, { type ArrowKeycapHandle } from "@/components/ArrowKeycap";
 import { GameDescBox, DESC_BOX_LEFT, DESC_BOX_TOP } from "@/components/GameDescBox";
@@ -9,7 +9,10 @@ import {
   ARROW_KEYCAP_BODY_W,
   ARROW_KEYCAP_GAP,
   DESC_BOX_WIDTH,
+  PHONE_PANEL,
+  SHELL_PANEL_INSET_X,
   SHELL_SCORE_PANEL_GAP,
+  sideInsetPx,
 } from "@/lib/gameShellLayout";
 import { GameIntroOverlay } from "@/components/GameIntroOverlay";
 import ScoreFlyPopup from "@/components/games/ScoreFlyPopup";
@@ -21,6 +24,7 @@ import {
   shouldSkipIntroCard,
 } from "@/lib/gameIntro";
 import { useGameIntroPlay } from "@/lib/useGameIntroPlay";
+import { useIsPhone } from "@/lib/useIsPhone";
 import { useSiteMenuOptional } from "@/components/site-menu";
 import {
   OPTICAL_PANIC_FALL_SECONDS,
@@ -49,7 +53,26 @@ interface OpticalPanicProps {
 type Phase = "waiting" | "intro" | "playing" | "landed";
 
 const WORD_BOTTOM = "14%";
+/** Telefon — çizginin altında oklara yer açılır, kelime yukarı çıkar */
+const PHONE_WORD_BOTTOM = "max(168px, 27%)";
+const PHONE_CONTROLS_GAP = 18;
+const PHONE_KEY_H = 38;
+const PHONE_KEY_GAP = 16;
+/** Harfler kenar boşlukları içinde kalsın (en uzun kelime 5 harf) */
+const WORD_FONT = "clamp(120px, 22vw, 340px)";
+const PHONE_WORD_FONT = "26vw";
 const SPAWN_OFFSET_FROM_TOP = 8;
+
+function subscribeToResize(onChange: () => void) {
+  window.addEventListener("resize", onChange);
+  return () => window.removeEventListener("resize", onChange);
+}
+
+/** Üç tuş yan yana, ortada — iç genişliğin yaklaşık beşte biri kadar */
+function readPhoneKeyW(): number {
+  const inner = window.innerWidth - sideInsetPx(window.innerWidth) * 2;
+  return Math.min(96, Math.floor(inner * 0.22));
+}
 
 type HeldKey = "left" | "right" | "down";
 
@@ -105,6 +128,13 @@ export default function OpticalPanic({
   timeLeft,
 }: OpticalPanicProps) {
   const [phase, setPhase] = useState<Phase>("intro");
+  const isPhone = useIsPhone();
+  const phoneKeyW = useSyncExternalStore(
+    subscribeToResize,
+    readPhoneKeyW,
+    () => 80,
+  );
+  const wordBottom = isPhone ? PHONE_WORD_BOTTOM : WORD_BOTTOM;
   const [currentWord, setCurrentWord] = useState<OpticalPanicRound>(() =>
     pickOpticalPanicRound(
       sequenceIndex !== undefined ? { sequenceIndex } : undefined,
@@ -406,7 +436,7 @@ export default function OpticalPanic({
 
     window.addEventListener("resize", alignBaseline);
     return () => window.removeEventListener("resize", alignBaseline);
-  }, [phase, currentWord, alignBaseline]);
+  }, [phase, currentWord, isPhone, alignBaseline]);
 
   // Düşen harf mount olur olmaz üst pozisyona al — y:0 flaşını önle
   useLayoutEffect(() => {
@@ -421,6 +451,13 @@ export default function OpticalPanic({
       visibility: "hidden",
     });
   }, [phase, landed, round, getFallStartY]);
+
+  const slideBy = useCallback((dx: number) => {
+    if (!fallingRef.current) return;
+    const { min, max } = slideRangeRef.current;
+    fallingXRef.current = gsap.utils.clamp(min, max, fallingXRef.current + dx);
+    gsap.set(fallingRef.current, { x: fallingXRef.current });
+  }, []);
 
   useEffect(() => {
     if (phase !== "playing" || !isPlaying || landed) return;
@@ -450,6 +487,7 @@ export default function OpticalPanic({
           min: fallingXRef.current - rect.left,
           max: fallingXRef.current + window.innerWidth - rect.right,
         };
+        slideBy(0);
       }
 
       animRef.current = gsap.to(el, {
@@ -475,7 +513,7 @@ export default function OpticalPanic({
       cancelAnimationFrame(frameId);
       animRef.current?.kill();
     };
-  }, [phase, isPlaying, landed, round, currentWord, getFallStartY, alignBaseline]);
+  }, [phase, isPlaying, landed, round, currentWord, getFallStartY, alignBaseline, slideBy]);
 
   // Menü açıkken düşme animasyonunu duraklat
   useEffect(() => {
@@ -501,13 +539,6 @@ export default function OpticalPanic({
     }
     handleLandRef.current();
   }, [isPlaying, phase, timeLeft]);
-
-  const slideBy = useCallback((dx: number) => {
-    if (!fallingRef.current) return;
-    const { min, max } = slideRangeRef.current;
-    fallingXRef.current = gsap.utils.clamp(min, max, fallingXRef.current + dx);
-    gsap.set(fallingRef.current, { x: fallingXRef.current });
-  }, []);
 
   const canControl = !landed && phase === "playing" && !isMenuPaused;
 
@@ -641,7 +672,7 @@ export default function OpticalPanic({
 
   const wordChars = currentWord.word.split("");
   const charStyle = {
-    fontSize: "clamp(120px, 22vw, 340px)",
+    fontSize: isPhone ? PHONE_WORD_FONT : WORD_FONT,
     fontFamily: "var(--font-planc), serif",
     fontWeight: 600,
     letterSpacing: "0",
@@ -673,6 +704,68 @@ export default function OpticalPanic({
 
   const introActive = introPendingPhase(phase);
 
+  const keyW = isPhone ? phoneKeyW : ARROW_KEYCAP_BODY_W;
+  const keyH = isPhone ? PHONE_KEY_H : ARROW_KEYCAP_BODY_H;
+  const leftKey = (
+    <ArrowKeycap
+      ref={leftKeyRef}
+      direction="left"
+      onPress={() => holdKey("left")}
+      onRelease={() => releaseKey("left")}
+      ariaLabel="Move left"
+      keyWidth={keyW}
+      keyHeight={keyH}
+      edgeAlign="start"
+    />
+  );
+  const rightKey = (
+    <ArrowKeycap
+      ref={rightKeyRef}
+      direction="right"
+      onPress={() => holdKey("right")}
+      onRelease={() => releaseKey("right")}
+      ariaLabel="Move right"
+      keyWidth={keyW}
+      keyHeight={keyH}
+      edgeAlign="end"
+    />
+  );
+  /** Aşağı ok — düşmeyi hızlandırır */
+  const downKey = (
+    <ArrowKeycap
+      ref={downKeyRef}
+      direction="down"
+      onPress={() => holdKey("down")}
+      onRelease={() => releaseKey("down")}
+      ariaLabel="Speed up"
+      keyWidth={keyW}
+      keyHeight={keyH}
+    />
+  );
+  const controls = isPhone ? (
+    <div
+      ref={controlsRef}
+      className="flex w-full justify-center"
+      style={{ gap: PHONE_KEY_GAP }}
+    >
+      {leftKey}
+      {downKey}
+      {rightKey}
+    </div>
+  ) : (
+    <div
+      ref={controlsRef}
+      className="flex w-full flex-col"
+      style={{ gap: ARROW_KEYCAP_GAP }}
+    >
+      <div className="flex w-full" style={{ gap: ARROW_KEYCAP_GAP }}>
+        {leftKey}
+        {rightKey}
+      </div>
+      <div className="flex w-full justify-center">{downKey}</div>
+    </div>
+  );
+
   return (
     <div
       ref={containerRef}
@@ -701,8 +794,8 @@ export default function OpticalPanic({
         style={{
           left: DESC_BOX_LEFT,
           top: DESC_BOX_TOP,
-          width: DESC_BOX_WIDTH,
-          gap: SHELL_SCORE_PANEL_GAP,
+          width: isPhone ? PHONE_PANEL.width : DESC_BOX_WIDTH,
+          gap: isPhone ? PHONE_PANEL.gap : SHELL_SCORE_PANEL_GAP,
         }}
       >
         <GameDescBox
@@ -714,51 +807,7 @@ export default function OpticalPanic({
           let&apos;s see how type nerd you really are.
         </GameDescBox>
 
-        <div
-          ref={controlsRef}
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            width: "100%",
-            gap: ARROW_KEYCAP_GAP,
-          }}
-        >
-          <div style={{ display: "flex", width: "100%", gap: ARROW_KEYCAP_GAP }}>
-            <ArrowKeycap
-              ref={leftKeyRef}
-              direction="left"
-              onPress={() => holdKey("left")}
-              onRelease={() => releaseKey("left")}
-              ariaLabel="Move left"
-              keyWidth={ARROW_KEYCAP_BODY_W}
-              keyHeight={ARROW_KEYCAP_BODY_H}
-              edgeAlign="start"
-            />
-            <ArrowKeycap
-              ref={rightKeyRef}
-              direction="right"
-              onPress={() => holdKey("right")}
-              onRelease={() => releaseKey("right")}
-              ariaLabel="Move right"
-              keyWidth={ARROW_KEYCAP_BODY_W}
-              keyHeight={ARROW_KEYCAP_BODY_H}
-              edgeAlign="end"
-            />
-          </div>
-
-          {/* Aşağı ok — iki tuşun ortasında, düşmeyi hızlandırır */}
-          <div style={{ display: "flex", width: "100%", justifyContent: "center" }}>
-            <ArrowKeycap
-              ref={downKeyRef}
-              direction="down"
-              onPress={() => holdKey("down")}
-              onRelease={() => releaseKey("down")}
-              ariaLabel="Speed up"
-              keyWidth={ARROW_KEYCAP_BODY_W}
-              keyHeight={ARROW_KEYCAP_BODY_H}
-            />
-          </div>
-        </div>
+        {isPhone ? null : controls}
 
         {/* Uyarı kutusu — ok tuşlarının hemen altında */}
         <div
@@ -788,12 +837,25 @@ export default function OpticalPanic({
         </div>
       </div>
 
+      {isPhone && (
+        <div
+          className="absolute z-10"
+          style={{
+            left: SHELL_PANEL_INSET_X,
+            right: SHELL_PANEL_INSET_X,
+            top: `calc(100% - ${PHONE_WORD_BOTTOM} + ${PHONE_CONTROLS_GAP}px)`,
+          }}
+        >
+          {controls}
+        </div>
+      )}
+
       {/* KELİME — sabit katman */}
       {(phase === "playing" || phase === "landed") && (
         <div
           ref={wordAreaRef}
           className="absolute left-[3%] right-[3%] z-[5] flex flex-col leading-none"
-          style={{ bottom: WORD_BOTTOM }}
+          style={{ bottom: wordBottom }}
         >
           <div className="relative flex justify-center">
             <div ref={wordRowRef} className="flex justify-center">
@@ -838,7 +900,7 @@ export default function OpticalPanic({
         <div
           ref={fallingAreaRef}
           className="absolute left-[3%] right-[3%] z-[25] pointer-events-none flex flex-col leading-none"
-          style={{ bottom: WORD_BOTTOM }}
+          style={{ bottom: wordBottom }}
         >
           <div ref={fallingWordRowRef} className="flex justify-center">
             <div

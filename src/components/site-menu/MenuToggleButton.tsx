@@ -4,6 +4,7 @@ import gsap from "gsap";
 import { useEffect, useRef } from "react";
 
 import {
+  MENU_BAR_INK_VAR,
   MENU_INK,
   SITE_MENU_HAMBURGER_BAR1_TOP,
   SITE_MENU_HAMBURGER_BAR2_TOP,
@@ -33,6 +34,7 @@ export function MenuToggleButton({
   const barHRef = useRef<HTMLSpanElement>(null);
   const barVRef = useRef<HTMLSpanElement>(null);
 
+  const barInk = open ? MENU_INK : `var(${MENU_BAR_INK_VAR}, ${MENU_INK})`;
   const barW = TOGGLE_BAR_W;
   const barH = TOGGLE_BAR_H;
   const hitSize = TOGGLE_HIT_SIZE;
@@ -101,7 +103,8 @@ export function MenuToggleButton({
           left: 0,
           width: barW,
           height: barH,
-          backgroundColor: MENU_INK,
+          backgroundColor: barInk,
+          transition: "background-color 0.6s",
         }}
       />
       <span
@@ -112,7 +115,8 @@ export function MenuToggleButton({
           left: 0,
           width: barW,
           height: barH,
-          backgroundColor: MENU_INK,
+          backgroundColor: barInk,
+          transition: "background-color 0.6s",
         }}
       />
     </button>

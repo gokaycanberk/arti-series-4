@@ -13,14 +13,15 @@ import {
 
 import {
   MENU_BLUR_BG,
+  MENU_BLUR_BG_VAR,
   MENU_BLUR_PX,
-  MENU_FONT_SIZE,
   MENU_ITEM_ENTER_DURATION,
   MENU_ITEM_EXIT_DURATION,
+  MENU_ITEM_FONT,
   MENU_ITEM_STAGGER,
-  MENU_ITEM_TOPS,
   MENU_ITEMS,
   MENU_LEFT,
+  menuItemTop,
 } from "./constants";
 import { useSiteMenu } from "./SiteMenuContext";
 import { WhyPanel } from "./WhyPanel";
@@ -217,7 +218,7 @@ export function SiteMenuOverlay() {
           zIndex: 45,
           backdropFilter: `blur(${MENU_BLUR_PX}px)`,
           WebkitBackdropFilter: `blur(${MENU_BLUR_PX}px)`,
-          backgroundColor: MENU_BLUR_BG,
+          backgroundColor: `var(${MENU_BLUR_BG_VAR}, ${MENU_BLUR_BG})`,
         }}
         onClick={handleBlurClick}
         aria-hidden={!menuVisible}
@@ -230,8 +231,6 @@ export function SiteMenuOverlay() {
       >
         {MENU_ITEMS.map((item, index) => {
           const isHovered = hoveredId === item.id;
-          const topPx = MENU_ITEM_TOPS[index];
-          const topPct = (topPx / 1080) * 100;
 
           const shared = {
             onMouseEnter: () => setHoveredId(item.id),
@@ -241,8 +240,8 @@ export function SiteMenuOverlay() {
             }`,
             style: {
               left: MENU_LEFT,
-              top: `${topPct}vh`,
-              fontSize: `clamp(72px, ${(MENU_FONT_SIZE / 1080) * 100}vh, ${MENU_FONT_SIZE}px)`,
+              top: menuItemTop(index),
+              fontSize: MENU_ITEM_FONT,
               opacity: 0,
               transform: "translateX(-120vw)",
               pointerEvents:

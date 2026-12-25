@@ -90,7 +90,7 @@ export const GAMES = [
     category: "color",
     description:
       "Place the gradient points where you think they belong and trust your totally scientific understanding of gradients.",
-    duration: 45,
+    duration: 20,
     difficulty: "medium",
     order: 9,
   }),

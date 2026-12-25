@@ -17,9 +17,9 @@ import {
 import { useGameIntroPlay } from "@/lib/useGameIntroPlay";
 import { randomIntInclusive } from "@/lib/scoring";
 import {
-  SHELL_PANEL_INSET_X,
   SHELL_PANEL_TOP,
   SHELL_SCORE_PANEL_WIDTH,
+  sideInsetPx,
 } from "@/lib/gameShellLayout";
 
 interface UntitledProjectProps {
@@ -188,11 +188,12 @@ function tabHorizontalBounds(
   const relax = sideRelaxFactor(topPct, topMinPct);
   const footerFactor = footerStrictFactor(topPct, topMaxPct);
 
+  const inset = sideInsetPx(playfieldWidth);
   const strictLeftPx =
-    SHELL_PANEL_INSET_X + DESC_BOX_WIDTH + SIDE_CHROME_GAP_PX;
+    inset + DESC_BOX_WIDTH + SIDE_CHROME_GAP_PX;
   const strictRightPx =
-    SHELL_PANEL_INSET_X + SHELL_SCORE_PANEL_WIDTH + SIDE_CHROME_GAP_PX;
-  const footerRightPx = SHELL_PANEL_INSET_X + FOOTER_CORNER_RIGHT_PX;
+    inset + SHELL_SCORE_PANEL_WIDTH + SIDE_CHROME_GAP_PX;
+  const footerRightPx = inset + FOOTER_CORNER_RIGHT_PX;
   const leftPx = Math.max(
     BOTTOM_MIN_SIDE_PX,
     strictLeftPx - relax * BOTTOM_SIDE_RELAX_PX,

@@ -77,6 +77,33 @@ export const RESULTS_TOP_PX = 180;
 /** Kart altı → buton üstü (ekran px, scale ile çarpılır) */
 export const CARD_BUTTON_GAP = STACK_GAP_PX;
 
+/** Tablonun gerçek yüksekliği: kenarlar + başlık + 10 satır */
+const BOARD_ACTUAL_H = 487;
+const BUTTON_INVISIBLE_PAD = 8;
+
+/** Tablo + kart + butonlar bloğu dikeyde ortalansın diye butonların alt payı */
+export function getButtonsBottom(viewportH: number, scale: number): number {
+  const blockH =
+    (BOARD_ACTUAL_H + SCOREBOARD_CARD_GAP + PLAYER_CARD_H + STACK_GAP_PX) *
+      scale +
+    BUTTON_HEIGHT;
+  // Buton çiziminin altındaki görünmez pay düşülür — blok gözle ortada durur
+  return Math.max(
+    BUTTONS_BOTTOM,
+    Math.round((viewportH - blockH) / 2) - BUTTON_INVISIBLE_PAD,
+  );
+}
+
+/** Halka görselinde bandın dış çapı / görsel genişliği */
+const RING_VISIBLE_RATIO = 0.92;
+const RING_SIDE_MARGIN = 8;
+
+/** Halka sahnesi dar ekranda taşmasın diye kart + halka birlikte küçülür */
+export function getRingFit(viewportW: number, scale: number): number {
+  const ringW = RING_DISPLAY_PX * RING_VISIBLE_RATIO * scale;
+  return Math.min(1, (viewportW - RING_SIDE_MARGIN * 2) / ringW);
+}
+
 /** Alt butonlar + kart arası için viewport payı */
 export const BUTTONS_RESERVE = BUTTONS_BOTTOM + BUTTON_HEIGHT + CARD_BUTTON_GAP;
 
@@ -95,7 +122,8 @@ export function figmaXToViewport(figmaX: number, viewportW: number): number {
  */
 export function getPlayerCardTop(viewportH: number, scale: number): number {
   const gap = STACK_GAP_PX * scale;
-  const cardBottom = viewportH - BUTTONS_BOTTOM - BUTTON_HEIGHT - gap;
+  const cardBottom =
+    viewportH - getButtonsBottom(viewportH, scale) - BUTTON_HEIGHT - gap;
   return cardBottom - PLAYER_CARD_H * scale;
 }
 

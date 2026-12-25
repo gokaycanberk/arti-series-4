@@ -35,25 +35,26 @@ const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 /**
  * Kar katmanı — logonun konumunu GSAP'ten okur, animasyona karışmaz.
  * Kar logoya ve zemine birikir; logo hareket edince üstündeki kar dökülür.
+ * Logo verilmezse yalnızca zemine yağar (sonuç ekranı).
  */
 export default function XmasSnow({
   logoRef,
   rimRef,
 }: {
-  logoRef: RefObject<HTMLDivElement | null>;
+  logoRef?: RefObject<HTMLDivElement | null>;
   /** Halkaların o anki toplam kalınlığı (XmasLogo yazar) */
-  rimRef: RefObject<number>;
+  rimRef?: RefObject<number>;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    const logo = logoRef.current;
+    const logo = logoRef?.current ?? null;
     const g = canvas?.getContext("2d");
-    if (!canvas || !logo || !g) return;
+    if (!canvas || !g || (logoRef && !logo)) return;
 
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const hat = logo.querySelector("[data-xmas-hat]");
+    const hat = logo?.querySelector("[data-xmas-hat]");
     let W = 1;
     let H = 1;
     let sizeScale = 1;
@@ -81,15 +82,16 @@ export default function XmasSnow({
     });
     const radius = (f: Flake) => (4 + f.z ** 2 * 13) * sizeScale;
 
-    const readPose = () => ({
+    const rimWidth = () => rimRef?.current ?? RINGS_W;
+    const readPose = (el: HTMLDivElement) => ({
       x: W / 2,
-      y: H / 2 + Number(gsap.getProperty(logo, "y")),
+      y: H / 2 + Number(gsap.getProperty(el, "y")),
       k:
-        (logo.clientWidth / (LOGO_RX * 2)) *
-        Number(gsap.getProperty(logo, "scaleX")),
-      angle: (Number(gsap.getProperty(logo, "rotation")) * Math.PI) / 180,
-      rx: LOGO_RX - RINGS_W + rimRef.current,
-      ry: LOGO_RY - RINGS_W + rimRef.current,
+        (el.clientWidth / (LOGO_RX * 2)) *
+        Number(gsap.getProperty(el, "scaleX")),
+      angle: (Number(gsap.getProperty(el, "rotation")) * Math.PI) / 180,
+      rx: LOGO_RX - RINGS_W + rimWidth(),
+      ry: LOGO_RY - RINGS_W + rimWidth(),
     });
 
     /** Logodaki karın ekran konumu */
@@ -124,17 +126,21 @@ export default function XmasSnow({
     };
 
     const step = (dt: number, time: number) => {
-      const pose = readPose();
-      const key = `${pose.y.toFixed(2)}|${pose.k.toFixed(4)}|${pose.angle.toFixed(4)}`;
+      const pose = logo ? readPose(logo) : null;
+      const key = pose
+        ? `${pose.y.toFixed(2)}|${pose.k.toFixed(4)}|${pose.angle.toFixed(4)}`
+        : "";
       const still = key === prevPose;
       const moving = prevPose !== "" && !still;
       prevPose = key;
       // Boyut değişimi (resize) sayılmaz; yalnızca açılış dönüşü şapkayı sallar
-      if (prevAngle !== null && prevAngle !== pose.angle) movedAt ??= time;
-      prevAngle = pose.angle;
+      if (pose) {
+        if (prevAngle !== null && prevAngle !== pose.angle) movedAt ??= time;
+        prevAngle = pose.angle;
+      }
 
       // Logo kıpırdadı: üstündeki kar silkelenir, şapka sallanır
-      if (moving) {
+      if (pose && moving) {
         for (const f of onLogo) {
           flakes.push({
             ...f,
@@ -152,8 +158,8 @@ export default function XmasSnow({
       }
 
       wind += (pointer * 40 - wind) * dt;
-      const cos = Math.cos(pose.angle);
-      const sin = Math.sin(pose.angle);
+      const cos = pose ? Math.cos(pose.angle) : 1;
+      const sin = pose ? Math.sin(pose.angle) : 0;
 
       flakes.forEach((f, i) => {
         f.y += (28 + f.z * 62) * dt;
@@ -161,7 +167,7 @@ export default function XmasSnow({
           (Math.sin(time * 0.8 + f.phase) * 22 + wind * (0.4 + f.z)) * dt;
         f.rot += f.spin * dt;
 
-        if (f.lands && still) {
+        if (pose && f.lands && still) {
           const dx = (f.x - pose.x) / pose.k;
           const dy = (f.y - pose.y) / pose.k;
           const u = dx * cos + dy * sin;
@@ -240,12 +246,14 @@ export default function XmasSnow({
     };
 
     const draw = () => {
-      const pose = readPose();
+      const pose = logo ? readPose(logo) : null;
       g.clearRect(0, 0, W, H);
       g.strokeStyle = "#fff";
-      for (const f of onLogo) {
-        const at = toScreen(f, pose);
-        drawFlake(f, at.x, at.y, Math.min(radius(f), 9));
+      if (pose) {
+        for (const f of onLogo) {
+          const at = toScreen(f, pose);
+          drawFlake(f, at.x, at.y, Math.min(radius(f), 9));
+        }
       }
       for (const f of onFloor) drawFlake(f, f.x, f.y, radius(f));
       for (const f of flakes) drawFlake(f, f.x, f.y, radius(f));

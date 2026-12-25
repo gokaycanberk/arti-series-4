@@ -13,7 +13,9 @@ import {
   runGameContentReveal,
   shouldSkipIntroCard,
 } from "@/lib/gameIntro";
+import { PHONE_PANEL, SHELL_PANEL_INSET_X, SHELL_PANEL_TOP } from "@/lib/gameShellLayout";
 import { useGameIntroPlay } from "@/lib/useGameIntroPlay";
+import { useIsPhone } from "@/lib/useIsPhone";
 import {
   getBezierCharacter,
   type BezierCharacter,
@@ -58,6 +60,15 @@ const DESC_COPY = {
 };
 
 const DOT_RADIUS = 7;
+/** Telefon — harf, kutuların altı ile DONE tuşunun üstü arasında kalır */
+const PHONE_LETTER_AREA = {
+  top: SHELL_PANEL_TOP + PHONE_PANEL.stackHeight + 32,
+  bottom: "calc(3% + 98px)",
+  left: SHELL_PANEL_INSET_X,
+  right: SHELL_PANEL_INSET_X,
+} as const;
+/** Telefon — parmağa bu kadar yakın (ekran px) en yakın nokta tutulur */
+const PHONE_TOUCH_REACH = 26;
 const GHOST_FADE_DURATION = 1.4;
 const SNAP_START_DELAY = 0.6;
 const SNAP_DURATION = 2.4;
@@ -483,6 +494,7 @@ export default function BezierBrain({
     return `${-pad} ${-pad} ${w + pad * 2} ${h + pad * 2}`;
   }, [character]);
 
+  const isPhone = useIsPhone();
   const [phase, setPhase] = useState<Phase>("intro");
   const [points, setPoints] = useState<GamePoint[]>([]);
   const [dragIndex, setDragIndex] = useState<number | null>(null);
@@ -848,6 +860,24 @@ export default function BezierBrain({
     [phase],
   );
 
+  /** Küçük noktaya tam isabet gerekmesin — parmağa en yakın olanı tut */
+  const handleNearestPointerDown = (e: React.PointerEvent) => {
+    const scale = svgRef.current?.getScreenCTM()?.a;
+    if (!scale) return;
+    const pos = pointerToSVG(e);
+    let nearest = -1;
+    let nearestDist = PHONE_TOUCH_REACH / scale;
+    pointsRef.current.forEach((point, i) => {
+      if (point.fixed) return;
+      const dist = Math.hypot(point.currentX - pos.x, point.currentY - pos.y);
+      if (dist < nearestDist) {
+        nearest = i;
+        nearestDist = dist;
+      }
+    });
+    if (nearest >= 0) handlePointerDown(nearest, e);
+  };
+
   const handlePointerMove = useCallback(
     (e: React.PointerEvent) => {
       const index = dragIndexRef.current;
@@ -975,13 +1005,17 @@ export default function BezierBrain({
           pointerEvents: introActive ? "none" : "auto",
         }}
       >
-        <div className="absolute inset-0 flex items-center justify-center">
+        <div
+          className="absolute inset-0 flex items-center justify-center"
+          style={isPhone ? PHONE_LETTER_AREA : undefined}
+        >
           <div
             ref={letterWrapRef}
             style={{
               position: "relative",
-              height: "70%",
-              maxHeight: "70vh",
+              width: isPhone ? "100%" : undefined,
+              height: isPhone ? "100%" : "70%",
+              maxHeight: isPhone ? "42vh" : "70vh",
               transformOrigin: "50% 50%",
               overflow: "visible",
             }}
@@ -991,7 +1025,8 @@ export default function BezierBrain({
               ref={svgRef}
               viewBox={viewBox}
               preserveAspectRatio="xMidYMid meet"
-              className="h-full w-auto touch-none"
+              className={`h-full touch-none ${isPhone ? "w-full" : "w-auto"}`}
+              onPointerDown={isPhone ? handleNearestPointerDown : undefined}
               onPointerMove={handlePointerMove}
               onPointerUp={handlePointerUp}
               onPointerCancel={handlePointerUp}
@@ -1058,7 +1093,9 @@ export default function BezierBrain({
                           r={DOT_RADIUS}
                           fill="#1A1A1A"
                           stroke="#1A1A1A"
-                          strokeWidth={1.5}
+                          // Harf küçülünce nokta kaybolmasın
+                          strokeWidth={isPhone ? 5 : 1.5}
+                          vectorEffect={isPhone ? "non-scaling-stroke" : undefined}
                           pointerEvents={isInteractive ? "auto" : "none"}
                           style={{
                             cursor: isInteractive

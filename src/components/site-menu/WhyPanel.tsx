@@ -6,8 +6,10 @@ import {
   useEffect,
   useLayoutEffect,
   useRef,
-  useState,
+  useSyncExternalStore,
 } from "react";
+
+import { sideInsetPx } from "@/lib/gameShellLayout";
 
 import {
   MENU_INK,
@@ -24,15 +26,50 @@ import {
 } from "./constants";
 import { useSiteMenu } from "./SiteMenuContext";
 
-function readBoxSize() {
-  if (typeof window === "undefined") {
-    return { w: WHY_BOX_W, h: WHY_BOX_H };
+/** Dar ekranda (telefon, dikey tablet) kutu dikleşir, metin kutuyu doldurur */
+const NARROW_MAX_W = 1024;
+/** Üstte + ve geri oka, altta aynı kadar boşluk */
+const NARROW_MARGIN_Y = 130;
+const NARROW_PADDING = 20;
+
+function boxLayout(viewportW: number, viewportH: number) {
+  if (viewportW >= NARROW_MAX_W) {
+    const w = Math.min(WHY_BOX_W, Math.round(viewportW * 0.92));
+    return {
+      w,
+      h: Math.min(WHY_BOX_H, Math.round(viewportH * 0.55)),
+      padding: "16px 16px 16px 43px",
+      textW: w - 59,
+      fontSize: undefined,
+    };
   }
+  const w = viewportW - sideInsetPx(viewportW) * 2;
+  const h = Math.max(
+    viewportH - NARROW_MARGIN_Y * 2,
+    Math.round(viewportH * 0.55),
+  );
+  const textW = w - NARROW_PADDING * 2;
+  const textH = h - NARROW_PADDING * 2;
   return {
-    w: Math.min(WHY_BOX_W, Math.round(window.innerWidth * 0.92)),
-    h: Math.min(WHY_BOX_H, Math.round(window.innerHeight * 0.55)),
+    w,
+    h,
+    padding: `${NARROW_PADDING}px`,
+    textW,
+    fontSize: Math.min(30, Math.floor(Math.sqrt((textW * textH * 1.45) / WHY_TEXT.length))),
   };
 }
+
+function readBoxSize() {
+  return boxLayout(window.innerWidth, window.innerHeight);
+}
+
+function subscribeToResize(onChange: () => void) {
+  window.addEventListener("resize", onChange);
+  return () => window.removeEventListener("resize", onChange);
+}
+
+const readViewport = () => `${window.innerWidth}x${window.innerHeight}`;
+const readServerViewport = () => "1920x1080";
 
 /** Kapalı + kol uzunluğu — SVG merkez kolu ile açık bracket kolu aynı kalır */
 const WHY_BRACKET_THICK = 1;
@@ -89,13 +126,15 @@ export function WhyPanel() {
   const backRef = useRef<HTMLButtonElement>(null);
   const tlRef = useRef<gsap.core.Timeline | null>(null);
   const settledRef = useRef(false);
-  const [boxSize, setBoxSize] = useState(readBoxSize);
-
-  useEffect(() => {
-    const onResize = () => setBoxSize(readBoxSize());
-    window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
-  }, []);
+  // Sunucu çıktısıyla aynı başlar, hemen ardından gerçek ekrana geçer
+  const [viewportW, viewportH] = useSyncExternalStore(
+    subscribeToResize,
+    readViewport,
+    readServerViewport,
+  )
+    .split("x")
+    .map(Number);
+  const boxSize = boxLayout(viewportW, viewportH);
 
   const runEnter = useCallback(() => {
     const plus = plusRef.current;
@@ -402,12 +441,12 @@ export function WhyPanel() {
             ref={boxRef}
             className="absolute inset-0 flex flex-col items-start justify-center overflow-hidden bg-black"
             style={{
-              padding: "16px 16px 16px 43px",
+              padding: boxSize.padding,
             }}
           >
             <div
               className="why-panel-content whitespace-pre-wrap"
-              style={{ width: boxSize.w - 59 }}
+              style={{ width: boxSize.textW, fontSize: boxSize.fontSize }}
             >
               {WHY_TEXT}
             </div>

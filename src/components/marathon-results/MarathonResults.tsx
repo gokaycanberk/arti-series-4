@@ -1,16 +1,23 @@
 "use client";
 
 import gsap from "gsap";
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
+import XmasSnow from "@/components/intro/XmasSnow";
 import PressButton from "@/components/PressButton";
+import {
+  MENU_BAR_INK_VAR,
+  MENU_BLUR_BG_VAR,
+} from "@/components/site-menu/constants";
 import {
   CARD_DROP,
   CARD_OFFSET_X,
   CARD_OFFSET_Y,
+  getButtonsBottom,
   getDesignScale,
   getPlayerCardTop,
+  getRingFit,
   INTRO_BADGE_START,
   INTRO_BLUR_DURATION,
   INTRO_CARD_IN_DURATION,
@@ -42,6 +49,8 @@ import { useGameStore } from "@/stores/gameStore";
 /** Oyuncu satırının tırmanışı — her sırada kısa bir kapışma */
 const CLIMB_STEP_DURATION = 0.34;
 const CLIMB_STEP_PAUSE = 0.1;
+/** Halka küçülürken zemin siyaha döner, kar başlar */
+const NIGHT_FADE_DURATION = 1.6;
 
 interface MarathonResultsProps {
   score: number;
@@ -66,9 +75,13 @@ export function MarathonResults({
   const playerSlot = findLeaderboardSlot(leaderboard, score);
 
   const [designScale, setDesignScale] = useState(1);
+  const [buttonsBottom, setButtonsBottom] = useState(BUTTONS_BOTTOM);
+  /** Siyah zemin + kar (tablo bölümü) */
+  const [night, setNight] = useState(false);
 
   /* ── Refs ── */
   const blurRef = useRef<HTMLDivElement>(null);
+  const nightRef = useRef<HTMLDivElement>(null);
   const scaleWrapRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const boardClipRef = useRef<HTMLDivElement>(null);
@@ -88,16 +101,31 @@ export function MarathonResults({
   /* ── Responsive scale ── */
   useLayoutEffect(() => {
     const updateScale = () => {
-      setDesignScale(getDesignScale(window.innerWidth, window.innerHeight));
+      const scale = getDesignScale(window.innerWidth, window.innerHeight);
+      setDesignScale(scale);
+      setButtonsBottom(getButtonsBottom(window.innerHeight, scale));
     };
     updateScale();
     window.addEventListener("resize", updateScale);
     return () => window.removeEventListener("resize", updateScale);
   }, []);
 
+  /* ── Siyah zeminde menü simgesi açık renk, menü zemini daha örtücü ── */
+  useEffect(() => {
+    if (!night) return;
+    const root = document.documentElement;
+    root.style.setProperty(MENU_BAR_INK_VAR, "#E5E5E5");
+    root.style.setProperty(MENU_BLUR_BG_VAR, "rgba(229, 229, 229, 0.92)");
+    return () => {
+      root.style.removeProperty(MENU_BAR_INK_VAR);
+      root.style.removeProperty(MENU_BLUR_BG_VAR);
+    };
+  }, [night]);
+
   /* ── Main animation timeline ── */
   useLayoutEffect(() => {
     const blur = blurRef.current;
+    const nightLayer = nightRef.current;
     const scaleWrap = scaleWrapRef.current;
     const stage = stageRef.current;
     const boardClip = boardClipRef.current;
@@ -115,6 +143,7 @@ export function MarathonResults({
 
     if (
       !blur ||
+      !nightLayer ||
       !scaleWrap ||
       !stage ||
       !boardClip ||
@@ -186,8 +215,10 @@ export function MarathonResults({
       gsap.set(scoreCell, { opacity: 1 });
     };
 
-    const setCardAssembled = () => {
-      gsap.set(card, { scale: 1, opacity: 1 });
+    const ringFit = getRingFit(window.innerWidth, designScale);
+
+    const setCardAssembled = (scale = ringFit) => {
+      gsap.set(card, { scale, opacity: 1, transformOrigin: "50% 50%" });
       gsap.set(cardRoot, { opacity: 1 });
       gsap.set(avatarCell, { opacity: 1 });
       gsap.set(hexCell, { opacity: 1 });
@@ -268,7 +299,9 @@ export function MarathonResults({
       gsap.set(boardEdge, { autoAlpha: 0 });
       buildClimb().progress(1);
       gsap.set(badge, { opacity: 0, scale: 0 });
-      setCardAssembled();
+      setCardAssembled(1);
+      gsap.set(nightLayer, { opacity: 1 });
+      queueMicrotask(() => setNight(true));
       gsap.set(homeBtn, { y: 0, opacity: 1 });
       gsap.set(againBtn, { y: 0, opacity: 1 });
       restoreHudPanelElements();
@@ -297,6 +330,7 @@ export function MarathonResults({
 
     /* ── Full animation ── */
     gsap.set(blur, { opacity: 0 });
+    gsap.set(nightLayer, { opacity: 0 });
     gsap.set(stage, { y: INTRO_Y });
     gsap.set(boardClip, { height: 0 });
     setIntroHidden();
@@ -350,7 +384,7 @@ export function MarathonResults({
     tl.to(
       card,
       {
-        scale: 1,
+        scale: ringFit,
         opacity: 1,
         duration: INTRO_CARD_IN_DURATION,
         ease: "back.out(1.6)",
@@ -391,6 +425,20 @@ export function MarathonResults({
         transformOrigin: "50% 50%",
         onComplete: () => stopRingSpin(),
       },
+      badgeShrinkStart,
+    );
+
+    tl.to(
+      card,
+      { scale: 1, duration: 1.15, ease: "sine.inOut" },
+      badgeShrinkStart,
+    );
+
+    // Zemin siyaha döner, kar yağmaya başlar
+    tl.call(() => setNight(true), [], badgeShrinkStart);
+    tl.to(
+      nightLayer,
+      { opacity: 1, duration: NIGHT_FADE_DURATION, ease: "sine.inOut" },
       badgeShrinkStart,
     );
 
@@ -472,8 +520,13 @@ export function MarathonResults({
         }}
       />
 
+      {/* Siyah zemin + girişteki kar — tablonun arkasında */}
+      <div ref={nightRef} aria-hidden className="fixed inset-0 bg-black opacity-0">
+        {night && <XmasSnow />}
+      </div>
+
       {/* Center stage */}
-      <div className="flex h-full w-full items-center justify-center">
+      <div className="relative flex h-full w-full items-center justify-center">
         <div
           ref={scaleWrapRef}
           style={{
@@ -560,7 +613,7 @@ export function MarathonResults({
       {/* Buttons — Figma alt boşluk; skor kartının altında kalır */}
       <div
         className="fixed left-1/2 z-[3] flex -translate-x-1/2 items-center gap-6"
-        style={{ bottom: BUTTONS_BOTTOM }}
+        style={{ bottom: buttonsBottom }}
       >
         <div ref={homeBtnRef}>
           <PressButton

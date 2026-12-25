@@ -3,12 +3,14 @@
 import Image from "next/image";
 import { forwardRef, type CSSProperties, type ReactNode } from "react";
 import {
+  PHONE_PANEL,
   SHELL_PANEL_INSET_X,
   SHELL_PANEL_TOP,
   SHELL_STROKE,
   DESC_BOX_WIDTH,
 } from "@/lib/gameShellLayout";
 import { getGameIntroBrand } from "@/lib/gameIntroBrands";
+import { useIsPhone } from "@/lib/useIsPhone";
 
 export const DESC_BOX_TOP = SHELL_PANEL_TOP;
 export const DESC_BOX_LEFT = SHELL_PANEL_INSET_X;
@@ -35,6 +37,7 @@ export interface GameDescBoxProps {
 export const GameDescBox = forwardRef<HTMLDivElement, GameDescBoxProps>(
   function GameDescBox({ gameId, children, className, style }, ref) {
     const brand = getGameIntroBrand(gameId);
+    const isPhone = useIsPhone();
 
     return (
       <div
@@ -44,13 +47,14 @@ export const GameDescBox = forwardRef<HTMLDivElement, GameDescBoxProps>(
           top: DESC_BOX_TOP,
           left: DESC_BOX_LEFT,
           display: "inline-flex",
-          padding: "16px 20px",
+          padding: isPhone ? "10px 12px" : "16px 20px",
           flexDirection: "column",
           alignItems: "flex-start",
-          gap: DESC_BOX_TITLE_GAP,
+          gap: isPhone ? 6 : DESC_BOX_TITLE_GAP,
           backgroundColor: "#E5E5E5",
           border: SHELL_STROKE,
-          width: DESC_BOX_WIDTH,
+          width: isPhone ? PHONE_PANEL.width : DESC_BOX_WIDTH,
+          minHeight: isPhone ? PHONE_PANEL.stackHeight : undefined,
           boxSizing: "border-box",
           ...style,
         }}
@@ -58,7 +62,7 @@ export const GameDescBox = forwardRef<HTMLDivElement, GameDescBoxProps>(
         {brand ? (
           <div
             className="flex w-full shrink-0 items-start overflow-hidden leading-none"
-            style={{ height: DESC_BOX_LOGO_H }}
+            style={{ height: isPhone ? 15 : DESC_BOX_LOGO_H }}
           >
             <Image
               src={brand.logoSrc}
@@ -75,8 +79,8 @@ export const GameDescBox = forwardRef<HTMLDivElement, GameDescBoxProps>(
             margin: 0,
             fontFamily: "var(--font-planc), serif",
             fontWeight: 400,
-            fontSize: DESC_BOX_BODY_FONT,
-            lineHeight: `${DESC_BOX_BODY_LINE}px`,
+            fontSize: isPhone ? 9 : DESC_BOX_BODY_FONT,
+            lineHeight: `${isPhone ? 12 : DESC_BOX_BODY_LINE}px`,
             color: INK,
             whiteSpace: "pre-line",
           }}

@@ -1,5 +1,8 @@
 "use client";
 
+import { useLayoutEffect, useRef, useState } from "react";
+import gsap from "gsap";
+
 import {
   MARATHON_MAIN_GAMES,
   marathonAvatarPercent,
@@ -17,10 +20,50 @@ const BAR_HEIGHT = 12;
 const AVATAR_SIZE = 42;
 /** Figma: oyun içi küçük ayırıcı — bar yüksekliğinin yarısı, ortada */
 const INNER_TICK_HEIGHT = 6;
+const ADVANCE_DURATION = 0.5;
+
+/** Ekran açılırken avatar soldan kayarak gelir; dolgu da onu izler */
+const AVATAR_X_VAR = "--gs-avatar-x";
+
+export function setAvatarEntranceX(avatar: HTMLElement, x: number) {
+  gsap.set(avatar, { x });
+  avatar.parentElement?.style.setProperty(AVATAR_X_VAR, `${x}px`);
+}
+
+function fillClip(percent: number) {
+  return `inset(0 calc(${100 - percent}% - var(${AVATAR_X_VAR}, 0px)) 0 0)`;
+}
 
 export function MarathonProgressBar({ step }: MarathonProgressBarProps) {
   const avatarFaceSrc = useGameStore((s) => s.avatarFaceSrc);
-  const avatarLeft = marathonAvatarPercent(step);
+  const target = marathonAvatarPercent(step);
+  const [initial] = useState(target);
+  const fillRef = useRef<HTMLDivElement>(null);
+  const avatarRef = useRef<HTMLDivElement>(null);
+  const progressRef = useRef({ percent: initial });
+
+  // Dolgu ve avatar aynı karede, tek değerden ilerler. Ayrı CSS geçişlerinde
+  // tarayıcı dolguyu önden götürüyordu.
+  useLayoutEffect(() => {
+    const progress = progressRef.current;
+    if (progress.percent === target) return;
+    const tween = gsap.to(progress, {
+      percent: target,
+      duration: ADVANCE_DURATION,
+      ease: "power2.inOut",
+      onUpdate: () => {
+        if (fillRef.current) {
+          fillRef.current.style.clipPath = fillClip(progress.percent);
+        }
+        if (avatarRef.current) {
+          avatarRef.current.style.left = `${progress.percent}%`;
+        }
+      },
+    });
+    return () => {
+      tween.kill();
+    };
+  }, [target]);
 
   return (
     <div
@@ -38,11 +81,11 @@ export function MarathonProgressBar({ step }: MarathonProgressBarProps) {
         {/* İlerleme dolgusu — gradient tüm bar boyunca sabit, sadece
             tamamlanan kısım açığa çıkar (kalan kısım transparan) */}
         <div
+          ref={fillRef}
           className="pointer-events-none absolute inset-0"
           style={{
             background: "linear-gradient(90deg, #DAE7FF 0%, #95A8D2 100%)",
-            clipPath: `inset(0 ${100 - avatarLeft}% 0 0)`,
-            transition: "clip-path 0.5s ease",
+            clipPath: fillClip(initial),
           }}
         />
 
@@ -91,9 +134,10 @@ export function MarathonProgressBar({ step }: MarathonProgressBarProps) {
       </div>
 
       <div
+        ref={avatarRef}
         id="gs-progress-avatar"
         className="pointer-events-none absolute top-1/2 -translate-x-1/2 -translate-y-1/2"
-        style={{ left: `${avatarLeft}%`, transition: "left 0.5s ease" }}
+        style={{ left: `${initial}%` }}
       >
         {/* eslint-disable-next-line @next/next/no-img-element -- GSAP progress avatar */}
         <img

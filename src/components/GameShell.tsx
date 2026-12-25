@@ -4,7 +4,10 @@ import gsap from "gsap";
 import Link from "next/link";
 import { useEffect, useLayoutEffect, useState, useCallback, useRef } from "react";
 import { GameDescBox } from "@/components/GameDescBox";
-import { MarathonProgressBar } from "@/components/MarathonProgressBar";
+import {
+  MarathonProgressBar,
+  setAvatarEntranceX,
+} from "@/components/MarathonProgressBar";
 import {
   SHELL_BAR_INSET_X,
   SHELL_CHROME_Z,
@@ -164,7 +167,7 @@ export function GameShell({
     if (shellEnteredRef.current) return;
     const avatar = document.getElementById("gs-progress-avatar");
     if (!avatar) return;
-    gsap.set(avatar, { x: -(window.innerWidth * 0.12 + 80), opacity: 1 });
+    setAvatarEntranceX(avatar, -(window.innerWidth * 0.12 + 80));
   }, []);
 
   // Entrance animations
@@ -199,12 +202,14 @@ export function GameShell({
       );
 
     if (avatar && isFirstEntry) {
+      const entrance = { x: gsap.getProperty(avatar, "x") as number };
       tl.to(
-        avatar,
+        entrance,
         {
           x: 0,
           duration: 0.75,
           ease: "power3.out",
+          onUpdate: () => setAvatarEntranceX(avatar, entrance.x),
         },
         0.22,
       );

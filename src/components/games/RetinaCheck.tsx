@@ -18,6 +18,7 @@ import {
   shouldSkipIntroCard,
 } from "@/lib/gameIntro";
 import { useGameIntroPlay } from "@/lib/useGameIntroPlay";
+import { usePageZoomGuard } from "@/lib/usePageZoomGuard";
 import {
   getRetinaShapeLabel,
   getRetinaShapeStyle,
@@ -47,7 +48,7 @@ type Side = "left" | "right";
 
 const BASE_SIZE = 132;
 const SIZE_DIFF = 2;
-/** Üçgen reveal — tepe hizası kıyas çizgisi */
+/** Reveal — iki şeklin tepe hizasını kıyaslayan çizgiler */
 const REVEAL_GUIDE_COLOR = "rgb(0, 255, 255)";
 const REVEAL_MEET_DURATION = 1.15;
 const REVEAL_ZOOM_DURATION = 1.65;
@@ -95,114 +96,6 @@ function computeRevealLayout(
   const finalY = bh + scaledH * bottomClipRatio - maxH;
 
   return { zoomScale, centerX, finalY, scaledH, originXPercent, effectiveW };
-}
-
-type ZoomBaseline = {
-  scale: number;
-  dpr: number;
-  widthRatio: number;
-};
-
-function readZoomMetrics(): ZoomBaseline {
-  const vv = window.visualViewport;
-  return {
-    scale: vv?.scale ?? 1,
-    dpr: window.devicePixelRatio,
-    widthRatio:
-      window.outerWidth > 0 && window.innerWidth > 0
-        ? window.outerWidth / window.innerWidth
-        : 1,
-  };
-}
-
-/** Oyun başlangıç zoom’una göre baseline al — zoom denemesinde uyar, geri alınınca kaldır */
-function usePageZoomPenalty(active: boolean) {
-  const [isZoomed, setIsZoomed] = useState(false);
-  const baselineRef = useRef<ZoomBaseline | null>(null);
-
-  useEffect(() => {
-    if (!active) {
-      baselineRef.current = null;
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- oyun dışıyken durumu sıfırla
-      setIsZoomed(false);
-      return;
-    }
-
-    const captureBaseline = () => {
-      baselineRef.current = readZoomMetrics();
-    };
-
-    const evaluate = () => {
-      if (!baselineRef.current) {
-        captureBaseline();
-        return;
-      }
-
-      const cur = readZoomMetrics();
-      const base = baselineRef.current;
-      const changed =
-        Math.abs(cur.scale - base.scale) > 0.04 ||
-        Math.abs(cur.dpr - base.dpr) > 0.04 ||
-        Math.abs(cur.widthRatio - base.widthRatio) > 0.06;
-
-      setIsZoomed(changed);
-    };
-
-    const evaluateSoon = () => {
-      requestAnimationFrame(() => {
-        requestAnimationFrame(evaluate);
-      });
-    };
-
-    const onWheel = (e: WheelEvent) => {
-      if (e.ctrlKey || e.metaKey) evaluateSoon();
-    };
-
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (!(e.ctrlKey || e.metaKey)) return;
-      if (
-        e.key === "+" ||
-        e.key === "-" ||
-        e.key === "=" ||
-        e.key === "0" ||
-        e.key === "_"
-      ) {
-        evaluateSoon();
-      }
-    };
-
-    const onGesture = () => evaluateSoon();
-
-    setIsZoomed(false);
-    captureBaseline();
-
-    const settleId = window.setTimeout(() => {
-      captureBaseline();
-      evaluate();
-    }, 120);
-
-    const vv = window.visualViewport;
-    vv?.addEventListener("resize", evaluate);
-    vv?.addEventListener("scroll", evaluate);
-    window.addEventListener("resize", evaluate);
-    window.addEventListener("wheel", onWheel, { passive: true });
-    window.addEventListener("keydown", onKeyDown);
-    window.addEventListener("gesturestart", onGesture);
-    window.addEventListener("gesturechange", onGesture);
-
-    return () => {
-      window.clearTimeout(settleId);
-      vv?.removeEventListener("resize", evaluate);
-      vv?.removeEventListener("scroll", evaluate);
-      window.removeEventListener("resize", evaluate);
-      window.removeEventListener("wheel", onWheel);
-      window.removeEventListener("keydown", onKeyDown);
-      window.removeEventListener("gesturestart", onGesture);
-      window.removeEventListener("gesturechange", onGesture);
-    };
-  }, [active]);
-
-  return isZoomed;
 }
 
 export default function RetinaCheck({
@@ -263,14 +156,18 @@ export default function RetinaCheck({
   });
 
   const shapeLabel = getRetinaShapeLabel(variation.shape);
-  const isZoomed = usePageZoomPenalty(phase === "playing");
+  const { isZoomed, shapeScale } = usePageZoomGuard({
+    playing: phase === "playing",
+    live: phase === "intro" || phase === "playing",
+  });
+  /** Tarayıcı zoom'u ne olursa olsun ekranda aynı boy */
+  const baseSize = BASE_SIZE * shapeScale;
+  const biggerSize = (BASE_SIZE + SIZE_DIFF) * shapeScale;
+  const biggerSizeRef = useRef(biggerSize);
   const gsapControlsSize = phase === "reveal" || phase === "scored";
-  const showTriangleGuides =
-    variation.shape === "triangle" &&
-    (phase === "reveal" || phase === "scored");
 
-  const leftSize = biggerSide === "left" ? BASE_SIZE + SIZE_DIFF : BASE_SIZE;
-  const rightSize = biggerSide === "right" ? BASE_SIZE + SIZE_DIFF : BASE_SIZE;
+  const leftSize = biggerSide === "left" ? biggerSize : baseSize;
+  const rightSize = biggerSide === "right" ? biggerSize : baseSize;
   const pairWidth = leftSize + rightSize;
   const pairHeight = Math.max(leftSize, rightSize);
 
@@ -319,7 +216,7 @@ export default function RetinaCheck({
     if (!board || !pair || !right || !metrics) return;
 
     const { bw, bh, safeLeft, safeTop } = metrics;
-    const maxShape = BASE_SIZE + SIZE_DIFF;
+    const maxShape = biggerSizeRef.current;
 
     const pairX = Math.min(
       Math.max(safeLeft, bw * 0.34),
@@ -357,8 +254,8 @@ export default function RetinaCheck({
 
       const bw = board.clientWidth;
       const bh = board.clientHeight;
-      const leftW = biggerSide === "left" ? BASE_SIZE + SIZE_DIFF : BASE_SIZE;
-      const rightW = biggerSide === "right" ? BASE_SIZE + SIZE_DIFF : BASE_SIZE;
+      const leftW = leftSize;
+      const rightW = rightSize;
       const totalW = leftW + rightW;
       const maxH = Math.max(leftW, rightW);
 
@@ -495,7 +392,7 @@ export default function RetinaCheck({
         REVEAL_MEET_DURATION,
       );
 
-      if (variation.shape === "triangle" && leftGuide && rightGuide) {
+      if (leftGuide && rightGuide) {
         tl.to(
           leftGuide,
           {
@@ -550,7 +447,7 @@ export default function RetinaCheck({
         );
       }
     },
-    [biggerSide, variation.shape],
+    [leftSize, rightSize, variation.shape],
   );
 
   const handlePick = useCallback(
@@ -588,14 +485,12 @@ export default function RetinaCheck({
 
     const left = leftShapeRef.current;
     const right = rightShapeRef.current;
-    const leftW = biggerSide === "left" ? BASE_SIZE + SIZE_DIFF : BASE_SIZE;
-    const rightW = biggerSide === "right" ? BASE_SIZE + SIZE_DIFF : BASE_SIZE;
 
     if (left) {
-      gsap.set(left, { width: leftW, height: leftW });
+      gsap.set(left, { width: leftSize, height: leftSize });
     }
     if (right) {
-      gsap.set(right, { width: rightW, height: rightW });
+      gsap.set(right, { width: rightSize, height: rightSize });
     }
 
     runRevealAnimation(() => {
@@ -603,7 +498,7 @@ export default function RetinaCheck({
         setFlyScore(revealPointsRef.current);
       }, SCORE_AFTER_REVEAL);
     });
-  }, [phase, biggerSide, runRevealAnimation]);
+  }, [phase, leftSize, rightSize, runRevealAnimation]);
 
   const handleScoreLand = useCallback(
     (points: number) => {
@@ -654,6 +549,11 @@ export default function RetinaCheck({
   }, [shellReady, gameKey, sequenceIndex, attemptIndex]);
 
   useLayoutEffect(() => {
+    biggerSizeRef.current = biggerSize;
+    if (phase === "playing") layoutScattered();
+  }, [biggerSize, phase, layoutScattered]);
+
+  useLayoutEffect(() => {
     if (phase !== "playing") return;
     layoutScattered();
     prepareGameContentHidden({
@@ -682,6 +582,7 @@ export default function RetinaCheck({
   return (
     <div
       className="absolute inset-0 overflow-hidden select-none"
+      style={{ touchAction: "manipulation" }}
       onContextMenu={(e) => e.preventDefault()}
     >
       <GameIntroOverlay
@@ -749,7 +650,7 @@ export default function RetinaCheck({
               }}
               aria-label={`Sağ ${shapeLabel} — 2 piksel daha büyük olanı seç`}
             />
-            {showTriangleGuides && (
+            {gsapControlsSize && (
               <>
                 <span
                   ref={leftGuideRef}

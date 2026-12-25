@@ -8,6 +8,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type CSSProperties,
 } from "react";
 
 import {
@@ -31,7 +32,7 @@ export function SiteMenuOverlay() {
   const [itemsInteractive, setItemsInteractive] = useState(false);
 
   const blurRef = useRef<HTMLDivElement>(null);
-  const itemRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const itemRefs = useRef<(HTMLElement | null)[]>([]);
   const prevViewRef = useRef(view);
   const enterTlRef = useRef<gsap.core.Timeline | null>(null);
   const exitTlRef = useRef<gsap.core.Timeline | null>(null);
@@ -200,10 +201,6 @@ export function SiteMenuOverlay() {
       }
       return;
     }
-
-    if (item.href && item.external) {
-      window.open(item.href, "_blank", "noopener,noreferrer");
-    }
   };
 
   const handleBlurClick = () => {
@@ -236,6 +233,44 @@ export function SiteMenuOverlay() {
           const topPx = MENU_ITEM_TOPS[index];
           const topPct = (topPx / 1080) * 100;
 
+          const shared = {
+            onMouseEnter: () => setHoveredId(item.id),
+            onMouseLeave: () => setHoveredId(null),
+            className: `menu-item-label pointer-events-auto absolute cursor-pointer border-0 bg-transparent p-0 text-left ${
+              isHovered ? "menu-item-label--hover" : ""
+            }`,
+            style: {
+              left: MENU_LEFT,
+              top: `${topPct}vh`,
+              fontSize: `clamp(72px, ${(MENU_FONT_SIZE / 1080) * 100}vh, ${MENU_FONT_SIZE}px)`,
+              opacity: 0,
+              transform: "translateX(-120vw)",
+              pointerEvents:
+                view === "menu" && (itemsInteractive || item.external)
+                  ? "auto"
+                  : "none",
+            } satisfies CSSProperties,
+          };
+
+          // Gerçek bağlantı — window.open'ı popup engelleyiciler ve uygulama
+          // içi tarayıcılar sessizce durdurabiliyor
+          if (item.external) {
+            return (
+              <a
+                key={item.id}
+                ref={(el) => {
+                  itemRefs.current[index] = el;
+                }}
+                href={item.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                {...shared}
+              >
+                {item.label}
+              </a>
+            );
+          }
+
           return (
             <button
               key={item.id}
@@ -244,20 +279,7 @@ export function SiteMenuOverlay() {
               }}
               type="button"
               onClick={() => handleItemClick(item)}
-              onMouseEnter={() => setHoveredId(item.id)}
-              onMouseLeave={() => setHoveredId(null)}
-              className={`menu-item-label pointer-events-auto absolute cursor-pointer border-0 bg-transparent p-0 text-left ${
-                isHovered ? "menu-item-label--hover" : ""
-              }`}
-              style={{
-                left: MENU_LEFT,
-                top: `${topPct}vh`,
-                fontSize: `clamp(72px, ${(MENU_FONT_SIZE / 1080) * 100}vh, ${MENU_FONT_SIZE}px)`,
-                opacity: 0,
-                transform: "translateX(-120vw)",
-                pointerEvents:
-                  view === "menu" && itemsInteractive ? "auto" : "none",
-              }}
+              {...shared}
             >
               {item.label}
             </button>

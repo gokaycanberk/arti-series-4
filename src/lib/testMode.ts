@@ -1,8 +1,9 @@
-/**
- * Test modu — yerelde her zaman açık, canlı derlemede kapalı.
- * Bir önizleme derlemesinde açmak için: NEXT_PUBLIC_TEST_MODE=1
- */
+/** YAYINDAN ÖNCE false YAP — test paneli canlı adreste de görünür */
+const TEST_ON_LIVE: boolean = true;
+
+/** Test modu — yerelde her zaman açık */
 export const TEST_MODE =
+  TEST_ON_LIVE ||
   process.env.NODE_ENV === "development" ||
   process.env.NEXT_PUBLIC_TEST_MODE === "1";
 

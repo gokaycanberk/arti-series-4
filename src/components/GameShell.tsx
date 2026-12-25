@@ -24,6 +24,7 @@ import {
 } from "@/lib/gameShellLayout";
 import { MARATHON_TOTAL_STEPS } from "@/lib/marathon";
 import { MARATHON_SCORE_DIGIT_COUNT } from "@/lib/scoreRing";
+import { TEST_MODE, onFinishRound } from "@/lib/testMode";
 import { useSiteMenuOptional } from "@/components/site-menu";
 import { useGameStore } from "@/stores/gameStore";
 
@@ -101,6 +102,12 @@ export function GameShell({
     }, 1000);
     return () => clearInterval(interval);
   }, [timeLeft, isPlaying, isMenuPaused]);
+
+  // Test modu — "Süreyi bitir"
+  useEffect(() => {
+    if (!TEST_MODE || !isPlaying) return;
+    return onFinishRound(() => setTimeLeft(0));
+  }, [isPlaying]);
 
   // Yeni oyun — skor maratondan gelir; shell girişi yalnızca ilk seferde oynar.
   // useLayoutEffect: reset, child'ın onGameStart (passive) efektinden ÖNCE

@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
 import ColorPicker from "@/components/ColorPicker";
 import { GameShell } from "@/components/GameShell";
@@ -10,10 +11,21 @@ import BezierBrain from "@/components/games/BezierBrain";
 import GradientGuru from "@/components/games/GradientGuru";
 import UntitledProject from "@/components/games/UntitledProject";
 import { MarathonResults } from "@/components/marathon-results/MarathonResults";
-import { computeMarathonStep, getMarathonRepeats } from "@/lib/marathon";
+import {
+  MARATHON_TOTAL_STEPS,
+  computeMarathonStep,
+  getMarathonRepeats,
+} from "@/lib/marathon";
 import { getMarathonDevConfig } from "@/lib/marathonDev";
+import { TEST_MODE } from "@/lib/testMode";
 import { pickGradientGuruSession } from "@/lib/gradientGuruVariations";
 import { useGameStore } from "@/stores/gameStore";
+
+/** Yalnızca test modunda yüklenir */
+const TestPanel = dynamic(
+  () => import("@/components/TestPanel").then((mod) => mod.TestPanel),
+  { ssr: false },
+);
 
 type Phase = "picking" | "transitioning" | "game" | "results";
 
@@ -73,6 +85,19 @@ const MARATHON_GAMES: MarathonEntry[] = [
 
 const MARATHON_DEV = getMarathonDevConfig(MARATHON_GAMES.length);
 
+const TEST_GAMES = MARATHON_GAMES.map((game, i) => ({
+  id: game.resetKey,
+  name: game.name,
+  rounds: getMarathonRepeats(i),
+}));
+
+/** Test modunda bulunulan yer adreste durur; sayfa yenilenince aynı tura dönülür */
+function writeTestUrl(game: string, round?: number) {
+  const params = new URLSearchParams({ game });
+  if (round) params.set("round", String(round));
+  window.history.replaceState(null, "", `?${params}`);
+}
+
 function getInitialPhase(): Phase {
   if (MARATHON_DEV.skipToResults) return "results";
   if (MARATHON_DEV.startAtGame) return "game";
@@ -108,6 +133,13 @@ export default function OnboardingPage() {
     pickGradientGuruSession(),
   );
 
+  /** Test panelinden her atlayışta artar; oyunu ve kabuğu sıfırdan kurar */
+  const [testRun, setTestRun] = useState(0);
+  const testRunRef = useRef(testRun);
+  useEffect(() => {
+    testRunRef.current = testRun;
+  }, [testRun]);
+
   useEffect(() => {
     useGameStore.getState().hydrateNicknameFromStorage();
     useGameStore.getState().pickAvatarFace();
@@ -118,12 +150,13 @@ export default function OnboardingPage() {
   const avatarFaceSrc = useGameStore((s) => s.avatarFaceSrc);
 
   const handleScoreAdd = useCallback((points: number) => {
+    if (testRunRef.current !== testRun) return;
     setMarathonScore((prev) => {
       const next = prev + points;
       marathonScoreRef.current = next;
       return next;
     });
-  }, []);
+  }, [testRun]);
 
   const handleTransitionStart = () => {
     setPhase("transitioning");
@@ -134,6 +167,8 @@ export default function OnboardingPage() {
   };
 
   const handleGameComplete = useCallback(() => {
+    // Panelden atlandıysa eski oyunun geç gelen "bitti" sinyalini yok say
+    if (testRunRef.current !== testRun) return;
     const game = MARATHON_GAMES[gameIndex];
     if (!game) return;
 
@@ -159,7 +194,67 @@ export default function OnboardingPage() {
 
     setPhase("results");
     useGameStore.getState().addMarathonScore(marathonScoreRef.current);
-  }, [gameIndex, attemptIndex]);
+  }, [gameIndex, attemptIndex, testRun]);
+
+  const jumpToRound = useCallback((nextGame: number, nextAttempt: number) => {
+    setGameIndex(nextGame);
+    setAttemptIndex(nextAttempt);
+    setCompletedRounds(computeMarathonStep(nextGame, nextAttempt));
+    setGradientSessionPicks(pickGradientGuruSession());
+    setTestRun((prev) => prev + 1);
+    setPhase("game");
+  }, []);
+
+  const jumpToResults = useCallback(() => {
+    if (marathonScoreRef.current === 0) {
+      marathonScoreRef.current = MARATHON_DEV.mockScore;
+      setMarathonScore(MARATHON_DEV.mockScore);
+    }
+    setGameIndex(MARATHON_GAMES.length - 1);
+    setAttemptIndex(0);
+    setCompletedRounds(MARATHON_TOTAL_STEPS);
+    setTestRun((prev) => prev + 1);
+    setPhase("results");
+  }, []);
+
+  const skipRound = useCallback(() => {
+    if (attemptIndex + 1 < getMarathonRepeats(gameIndex)) {
+      jumpToRound(gameIndex, attemptIndex + 1);
+    } else if (gameIndex + 1 < MARATHON_GAMES.length) {
+      jumpToRound(gameIndex + 1, 0);
+    } else {
+      jumpToResults();
+    }
+  }, [gameIndex, attemptIndex, jumpToRound, jumpToResults]);
+
+  // Test modu — ?game=bezier-brain&round=2 veya ?game=results
+  const testUrlReadRef = useRef(false);
+  useEffect(() => {
+    if (!TEST_MODE) return;
+    if (!testUrlReadRef.current) {
+      testUrlReadRef.current = true;
+      const params = new URLSearchParams(window.location.search);
+      const id = params.get("game");
+      const index = TEST_GAMES.findIndex((game) => game.id === id);
+      if (id === "results") {
+        queueMicrotask(jumpToResults);
+        return;
+      }
+      if (index >= 0) {
+        const round = Math.floor(Number(params.get("round"))) || 1;
+        const attempt = Math.min(Math.max(round, 1), TEST_GAMES[index]!.rounds) - 1;
+        queueMicrotask(() => jumpToRound(index, attempt));
+        return;
+      }
+    }
+    if (phase === "game") {
+      writeTestUrl(TEST_GAMES[gameIndex]!.id, attemptIndex + 1);
+    } else if (phase === "results") {
+      writeTestUrl("results");
+    } else if (window.location.search) {
+      window.history.replaceState(null, "", window.location.pathname);
+    }
+  }, [phase, gameIndex, attemptIndex, jumpToRound, jumpToResults]);
 
   const handlePlayAgain = useCallback(() => {
     if (MARATHON_DEV.startAtGame && !MARATHON_DEV.skipToResults) {
@@ -217,6 +312,7 @@ export default function OnboardingPage() {
 
       {(phase === "game" || phase === "results") && (
         <GameShell
+          key={`shell-${testRun}`}
           resetKey={`${activeGame.resetKey}-${gameIndex}-${attemptIndex}`}
           gameName={activeGame.name}
           description={undefined}
@@ -276,8 +372,19 @@ export default function OnboardingPage() {
         <MarathonResults
           score={marathonScore}
           onPlayAgain={handlePlayAgain}
+          key={`results-${testRun}`}
           instant={MARATHON_DEV.instantResults}
           freezeScene={MARATHON_DEV.freezeScene}
+        />
+      )}
+
+      {TEST_MODE && (
+        <TestPanel
+          games={TEST_GAMES}
+          current={phase === "game" ? { gameIndex, attemptIndex } : null}
+          onJump={jumpToRound}
+          onSkipRound={skipRound}
+          onResults={jumpToResults}
         />
       )}
     </div>

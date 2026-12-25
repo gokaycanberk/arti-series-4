@@ -118,7 +118,10 @@ export function runIntroCardEnter(
   options?: { skip?: boolean },
 ): gsap.core.Timeline {
   if (!card || options?.skip) {
-    if (card) gsap.set(card, { opacity: 0, y: "100vh" });
+    if (card) {
+      gsap.killTweensOf(card);
+      gsap.set(card, { opacity: 0, y: "100vh" });
+    }
     onEntered?.();
     return gsap.timeline();
   }

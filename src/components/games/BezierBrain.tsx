@@ -544,7 +544,8 @@ export default function BezierBrain({
     playPressed: introPlayPressed,
     handlePlay: handleIntroPlay,
   } = useGameIntroPlay({
-    active: phase === "intro",
+    active:
+      phase === "intro" && !shouldSkipIntroCard(attemptIndex ?? sequenceIndex),
     onDismiss: handleIntroDismiss,
   });
 

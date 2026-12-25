@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { runIntroCardEnter, runIntroCardExit } from "@/lib/gameIntro";
+import { getTestAutoPlay } from "@/lib/testMode";
 
 /** Intro kartı + PLAY! — tüm oyunlarda paylaşılan akış */
 export function useGameIntroPlay(options: {
@@ -23,6 +24,8 @@ export function useGameIntroPlay(options: {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- kart kapanınca durumu sıfırla
       setPlayEnabled(false);
       setPlayPressed(false);
+      // Giriş yarıda kesildiyse kart ekranda asılı kalmasın
+      runIntroCardEnter(cardRef.current, undefined, { skip: true });
       return;
     }
 
@@ -32,7 +35,12 @@ export function useGameIntroPlay(options: {
     setPlayEnabled(false);
     setPlayPressed(false);
     exitTlRef.current?.kill();
-    const tl = runIntroCardEnter(card, () => setPlayEnabled(true));
+    const tl = runIntroCardEnter(card, () => {
+      setPlayEnabled(true);
+      if (!getTestAutoPlay()) return;
+      setPlayPressed(true);
+      exitTlRef.current = runIntroCardExit(card, () => onDismissRef.current());
+    });
 
     return () => {
       tl.kill();

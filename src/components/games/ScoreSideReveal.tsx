@@ -30,6 +30,7 @@ interface ScoreSideRevealProps {
   placement?: ScorePlacement;
   /** Sayılar skora ulaşırken — sahnedeki şekil artık çıkabilir */
   onSceneExit?: () => void;
+  /** Öndeki sayı skor kutusuna vardı */
   onScoreLand?: () => void;
   onComplete?: () => void;
   targetId?: string;
@@ -66,7 +67,15 @@ const PRE_FLY_HOLD = 0.7;
 
 /** Uçuşta bir Figma karesi aralığının süresi; katmanlar da bu arayla kalkar */
 const FLY_STEP = 0.077;
-const LABEL_FADE = 0.28;
+/** Etiket, öndeki iki sayının hemen ardından kalkar */
+const TAG_DELAY_STEPS = 2;
+/** Sayıların dönüşünün bu kadarına uyar — yazı okunur kalsın */
+const TAG_TURN = 0.4;
+/** Yolun bu durakları arasında söner */
+const TAG_FADE_START = 5;
+const TAG_FADE_END = 9;
+/** Son sayıdan sonra haneler dururken kısa bekleme */
+const LAND_HOLD = 0.75;
 const LABEL_ROTATION = -20;
 
 const BONUS_COLOR = "#FFD52E";
@@ -289,10 +298,9 @@ export default function ScoreSideReveal({
           labelAt + labelImpact.slam,
         );
 
-        const labelPopDone = labelAt + labelImpact.slam + labelImpact.settle;
-        tl.add(() => onScoreLandRef.current?.(), labelPopDone);
       } else {
-        tl.add(() => onScoreLandRef.current?.(), labelAt);
+        // Etiketsiz puan da aynı süre okunur
+        tl.to({}, { duration: 0.01 }, labelAt);
       }
 
       if (bonusEl) {
@@ -329,11 +337,16 @@ export default function ScoreSideReveal({
                 if (layer) layer.textContent = shown;
               });
             },
-            onComplete: () => onBonusLandRef.current?.(),
           },
           bonusAt + impact.slam + impact.settle,
         );
       }
+
+      /** Puan skor kutusuna yazılır; haneler tek seferde döner */
+      const landScore = () => {
+        onScoreLandRef.current?.();
+        if (bonusPoints > 0) onBonusLandRef.current?.();
+      };
 
       tl.to({}, { duration: PRE_FLY_HOLD });
 
@@ -347,6 +360,7 @@ export default function ScoreSideReveal({
           { opacity: 0, scale: 0.5, duration: 0.35, ease: "power2.in" },
           flyAt,
         );
+        tl.add(landScore);
         return;
       }
 
@@ -355,45 +369,45 @@ export default function ScoreSideReveal({
       /** Öndeki sayı skor kutusuna vardığı an = Figma'daki uçuş karesi */
       const snapshotDuration = SCORE_FLIGHT_SNAPSHOT * FLY_STEP;
 
-      if (labelEl) {
+      /** Etiket ve bonus kutusu sayıların arasında aynı yolu izler, yolda söner */
+      const flyTag = (el: HTMLElement, delaySteps: number) => {
+        const offset = {
+          x: Number(gsap.getProperty(el, "x")) - base.x,
+          y: Number(gsap.getProperty(el, "y")) - base.y,
+        };
+        const proxy = { u: 0 };
+        let tilt: number | null = null;
         tl.to(
-          labelEl,
+          proxy,
           {
-            x: base.x + flight.labelFly.x * unit,
-            y: base.y + flight.labelFly.y * unit,
-            scale: 0.5,
-            duration: snapshotDuration,
-            ease: "power1.inOut",
+            u: SCORE_FLIGHT_STEPS,
+            duration: SCORE_FLIGHT_STEPS * FLY_STEP,
+            ease: "none",
+            onUpdate: () => {
+              tilt ??= Number(gsap.getProperty(el, "rotation"));
+              const pose = sampleFlight(flight, 0, proxy.u);
+              gsap.set(el, {
+                x: base.x + pose.x * (target.x - base.x) + offset.x * pose.scale,
+                y: base.y + pose.y * (target.y - base.y) + offset.y * pose.scale,
+                scale: pose.scale,
+                rotation: tilt + pose.rotation * TAG_TURN,
+                opacity: gsap.utils.clamp(
+                  0,
+                  1,
+                  (TAG_FADE_END - proxy.u) / (TAG_FADE_END - TAG_FADE_START),
+                ),
+              });
+            },
           },
-          flyAt,
+          flyAt + delaySteps * FLY_STEP,
         );
-        tl.to(
-          labelEl,
-          { opacity: 0, scale: 0.3, duration: LABEL_FADE, ease: "power2.in" },
-          flyAt + snapshotDuration,
-        );
-      }
-
-      if (bonusEl) {
-        tl.to(
-          bonusEl,
-          {
-            x: `+=${(flight.labelFly.x - flight.label.x) * unit}`,
-            y: `+=${(flight.labelFly.y - flight.label.y - BONUS_OFFSET_Y / 2) * unit}`,
-            scale: 0.5,
-            duration: snapshotDuration,
-            ease: "power1.inOut",
-          },
-          flyAt,
-        );
-        tl.to(
-          bonusEl,
-          { opacity: 0, scale: 0.3, duration: LABEL_FADE, ease: "power2.in" },
-          flyAt + snapshotDuration,
-        );
-      }
+      };
+      if (labelEl) flyTag(labelEl, TAG_DELAY_STEPS);
+      if (bonusEl) flyTag(bonusEl, TAG_DELAY_STEPS + 1);
 
       tl.add(startSceneExit, flyAt + snapshotDuration);
+      // Öndeki sayı kutuya girdiği an
+      tl.add(landScore, flyAt + (SCORE_FLIGHT_STEPS - 1) * FLY_STEP);
 
       // Üstteki (kırmızı) önde; hepsi aynı yolu eşit arayla izler
       layerRefs.current.forEach((layer, i) => {
@@ -425,6 +439,8 @@ export default function ScoreSideReveal({
           flyAt + (SCORE_STACK_LAYERS - 1 - i) * FLY_STEP,
         );
       });
+
+      tl.to({}, { duration: LAND_HOLD });
     }, root);
 
     return () => {

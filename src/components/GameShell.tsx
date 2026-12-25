@@ -8,6 +8,7 @@ import {
   MarathonProgressBar,
   setAvatarEntranceX,
 } from "@/components/MarathonProgressBar";
+import { ScoreDigits } from "@/components/ScoreDigits";
 import {
   PHONE_PANEL,
   SHELL_BAR_INSET_X,
@@ -28,7 +29,7 @@ import {
 } from "@/lib/gameShellLayout";
 import { MARATHON_TOTAL_STEPS } from "@/lib/marathon";
 import { MARATHON_SCORE_DIGIT_COUNT } from "@/lib/scoreRing";
-import { TEST_MODE, onFinishRound } from "@/lib/testMode";
+import { TEST_MODE, onFinishRound, onPreviewScore } from "@/lib/testMode";
 import { useIsPhone } from "@/lib/useIsPhone";
 import { useSiteMenuOptional } from "@/components/site-menu";
 import { useGameStore } from "@/stores/gameStore";
@@ -90,6 +91,7 @@ export function GameShell({
         : `#${nickname}`
       : "#F7BEA0";
   const [score, setScore] = useState(initialScore);
+  const [previewPoints, setPreviewPoints] = useState(0);
   const [round, setRound] = useState(initialRound);
   const [timeLeft, setTimeLeft] = useState(duration);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -116,6 +118,21 @@ export function GameShell({
     if (!TEST_MODE || !isPlaying) return;
     return onFinishRound(() => setTimeLeft(0));
   }, [isPlaying]);
+
+  // Test modu — "Puan animasyonu oynat": haneler döner, sonra eski puana iner
+  useEffect(() => {
+    if (!TEST_MODE) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const off = onPreviewScore((points) => {
+      setPreviewPoints(points);
+      clearTimeout(timer);
+      timer = setTimeout(() => setPreviewPoints(0), 3000);
+    });
+    return () => {
+      off();
+      clearTimeout(timer);
+    };
+  }, []);
 
   // Yeni oyun — skor maratondan gelir; shell girişi yalnızca ilk seferde oynar.
   // useLayoutEffect: reset, child'ın onGameStart (passive) efektinden ÖNCE
@@ -367,28 +384,11 @@ export function GameShell({
               gridTemplateColumns: `repeat(${scoreDigits}, 1fr)`,
             }}
           >
-            {String(score)
-              .slice(-scoreDigits)
-              .padStart(scoreDigits, "0")
-              .split("")
-              .map((digit, i) => (
-                <div
-                  key={i}
-                  className="flex items-center justify-center"
-                  style={{
-                    height: "100%",
-                    borderRight: i < scoreDigits - 1 ? SHELL_STROKE : undefined,
-                    backgroundColor: "#E5E5E5",
-                    color: "#1A1A1A",
-                    fontFamily: "var(--font-planc), serif",
-                    fontSize: `${scoreFontSize}px`,
-                    fontWeight: 500,
-                    boxSizing: "border-box",
-                  }}
-                >
-                  {digit}
-                </div>
-              ))}
+            <ScoreDigits
+              value={score + previewPoints}
+              count={scoreDigits}
+              fontSize={scoreFontSize}
+            />
           </div>
 
           <div

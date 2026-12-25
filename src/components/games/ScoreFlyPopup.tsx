@@ -4,7 +4,7 @@ import ScoreSideReveal from "./ScoreSideReveal";
 
 interface ScoreFlyPopupProps {
   points: number;
-  /** Etiket BAM / reveal sonu — scoreboard'a puan yazılır */
+  /** Sayılar skor kutusuna vardı — puan yazılır */
   onScoreLand?: () => void;
   /** Uçuş animasyonu bitti — cleanup */
   onComplete?: () => void;

@@ -20,6 +20,19 @@ export function onFinishRound(handler: () => void) {
   return () => window.removeEventListener(FINISH_EVENT, handler);
 }
 
+const PREVIEW_EVENT = "gec-test-preview-score";
+
+/** Denenen puan skor kutusuna vardı — gerçek puana eklenmez */
+export function previewScore(points: number) {
+  window.dispatchEvent(new CustomEvent(PREVIEW_EVENT, { detail: points }));
+}
+
+export function onPreviewScore(handler: (points: number) => void) {
+  const listener = (e: Event) => handler((e as CustomEvent<number>).detail);
+  window.addEventListener(PREVIEW_EVENT, listener);
+  return () => window.removeEventListener(PREVIEW_EVENT, listener);
+}
+
 /** Açıksa oyun giriş kartındaki PLAY! beklenmeden geçilir */
 export function getTestAutoPlay(): boolean {
   return TEST_MODE && window.sessionStorage.getItem(AUTO_PLAY_KEY) === "1";

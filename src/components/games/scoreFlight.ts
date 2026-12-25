@@ -22,9 +22,8 @@ interface FlightSpec {
   keys: readonly FlightKey[];
   /** Uçarken katman opaklığı, alttan üste */
   opacity: readonly number[];
-  /** Etiketin yığına göre yeri: çarptığında / uçuş karesinde */
+  /** Etiketin yığına göre yeri */
   label: { x: number; y: number };
-  labelFly: { x: number; y: number };
 }
 
 /** Skor kutusunun Figma'daki merkezi */
@@ -49,7 +48,6 @@ export const SCORE_FLIGHTS: Record<ScorePlacement, FlightSpec> = {
     ],
     opacity: [0.2, 0.4, 0.6, 0.8, 1, 1, 1, 1],
     label: { x: 18, y: -54 },
-    labelFly: { x: 52, y: -113 },
   },
   /** Figma 23-5307 → 23-5136 */
   right: {
@@ -68,7 +66,6 @@ export const SCORE_FLIGHTS: Record<ScorePlacement, FlightSpec> = {
     ],
     opacity: [0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 1],
     label: { x: 11, y: -57 },
-    labelFly: { x: 46, y: -50 },
   },
 };
 

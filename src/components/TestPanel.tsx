@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import ScoreSideReveal from "@/components/games/ScoreSideReveal";
 import {
   getTestAutoPlay,
+  previewScore,
   requestFinishRound,
   setTestAutoPlay,
 } from "@/lib/testMode";
@@ -83,6 +84,7 @@ export function TestPanel({
           points={sample.points}
           bonus={{ label: "SPEED BONUS", points: sample.bonus }}
           placement={isBezier ? "right" : "center"}
+          onScoreLand={() => previewScore(sample.points + sample.bonus)}
           onComplete={() => setSample(null)}
         />
       )}

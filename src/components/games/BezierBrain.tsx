@@ -56,7 +56,7 @@ interface GamePoint {
 }
 
 const DESC_COPY = {
-  body: "Move each anchor point to its correct position on the path then press done and let's see how type nerd you really are.",
+  body: "Move each anchor point to its correct position on the path then press done & let's see how type nerd you really are.",
 };
 
 const DOT_RADIUS = 7;

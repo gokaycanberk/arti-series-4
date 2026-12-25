@@ -161,14 +161,17 @@ export default function PressButton({
         release();
       }
     };
-    const handleTouchEnd = () => {
+    const handleTouchEnd = (event: TouchEvent) => {
       if (targetRef.current === 1 && !latchedRef.current) {
+        // Telefonun aynı dokunuş için ürettiği tıklama, yeni açılan sayfada
+        // aynı yere denk gelen butona basmasın (AGAIN! → LET'S GO!)
+        if (event.cancelable) event.preventDefault();
         release();
       }
     };
 
     document.addEventListener("mouseup", handleMouseUp);
-    document.addEventListener("touchend", handleTouchEnd);
+    document.addEventListener("touchend", handleTouchEnd, { passive: false });
 
     return () => {
       document.removeEventListener("mouseup", handleMouseUp);

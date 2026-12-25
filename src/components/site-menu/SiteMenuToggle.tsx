@@ -2,7 +2,7 @@
 
 import {
   SITE_MENU_TOGGLE_LEFT,
-  SITE_MENU_TOGGLE_TOP,
+  SITE_MENU_TOGGLE_TOP_CSS,
 } from "./constants";
 import { MenuToggleButton } from "./MenuToggleButton";
 import { useSiteMenu } from "./SiteMenuContext";
@@ -17,7 +17,7 @@ export function SiteMenuToggle() {
       onClick={toggleMenu}
       style={{
         position: "fixed",
-        top: SITE_MENU_TOGGLE_TOP,
+        top: SITE_MENU_TOGGLE_TOP_CSS,
         left: SITE_MENU_TOGGLE_LEFT,
         zIndex: 70,
       }}

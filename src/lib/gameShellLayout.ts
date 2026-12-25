@@ -67,8 +67,10 @@ export const PHONE_PANEL = {
   rowHeight: 32,
   gap: 8,
   fontSize: 13,
-  /** Üç satır + iki boşluk — bilgi kutusu da bu boyda */
+  /** Üç satır + iki boşluk */
   stackHeight: 112,
+  /** Bilgi kutusu — ilk iki satırın altında biter */
+  descHeight: 72,
 } as const;
 
 /** İki ok tuşu arası boşluk — DESC_BOX_WIDTH ile hizalı */

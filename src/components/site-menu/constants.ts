@@ -80,6 +80,13 @@ export const SITE_CORNER_INSET = 50;
 
 /** Toggle sarmalayıcı — orijinal Figma konumu */
 export const SITE_MENU_TOGGLE_TOP = 30;
+/** Telefonda simge logonun ortasına hizalanır: bu kadar yukarı */
+const PHONE_MENU_LIFT = 13;
+/** 767px ve altında kaldırılmış, üstünde orijinal konum */
+function liftOnPhone(top: number): string {
+  return `clamp(${top - PHONE_MENU_LIFT}px, calc((100vw - 767px) * 99), ${top}px)`;
+}
+export const SITE_MENU_TOGGLE_TOP_CSS = liftOnPhone(SITE_MENU_TOGGLE_TOP);
 export const SITE_MENU_TOGGLE_LEFT = "var(--side-inset)";
 
 /** Kapalı hamburger çizgileri — viewport tepesinden (orijinal Y) */
@@ -92,5 +99,5 @@ export const SITE_MENU_PLUS_CENTER_Y = 64;
 export const SITE_MENU_PLUS_BAR_TOP = 58;
 
 /** Geri ok — + ile aynı yatay eksen, sağ köşe */
-export const SITE_MENU_BACK_TOP = SITE_MENU_PLUS_CENTER_Y;
+export const SITE_MENU_BACK_TOP = liftOnPhone(SITE_MENU_PLUS_CENTER_Y);
 export const SITE_MENU_BACK_RIGHT = "var(--side-inset)";

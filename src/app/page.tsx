@@ -8,6 +8,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import FloatingLogos from "@/components/FloatingLogos";
 import XmasLogo from "@/components/intro/XmasLogo";
 import XmasSnow from "@/components/intro/XmasSnow";
+import { SHELL_LOGO_HEIGHT, SHELL_LOGO_TOP } from "@/lib/gameShellLayout";
+import { useIsPhone } from "@/lib/useIsPhone";
 import { LOGO_ASPECT } from "@/components/intro/xmasIntroConfig";
 import PressButton from "@/components/PressButton";
 
@@ -75,6 +77,7 @@ export default function HomePage() {
 
   const [introComplete, setIntroComplete] = useState(false);
   const [introScale, setIntroScale] = useState(1);
+  const isPhone = useIsPhone();
 
   useLayoutEffect(() => {
     const update = () =>
@@ -308,10 +311,13 @@ export default function HomePage() {
           ref={topLogoRef}
           src="/layers/goodeyelogo.gif"
           alt="Good Eye Club"
-          className="pointer-events-none fixed left-1/2 top-5 z-40 select-none will-change-transform"
+          className="pointer-events-none fixed left-1/2 z-40 select-none will-change-transform"
           style={{
-            width: "clamp(86px, 10.5vw, 144px)",
-            height: "auto",
+            // Telefonda oyun sayfalarındaki logoyla aynı boy ve yer
+            top: isPhone ? SHELL_LOGO_TOP : 20,
+            width: isPhone ? "auto" : "clamp(86px, 10.5vw, 144px)",
+            height: isPhone ? SHELL_LOGO_HEIGHT : "auto",
+            maxWidth: "none",
             transform: "translateX(-50%)",
           }}
         />
@@ -329,7 +335,7 @@ export default function HomePage() {
 
           <div className="pointer-events-auto relative z-30">
             <PressButton
-              label="CHALLENGE ACCEPTED!"
+              label="CHALLENGE ACCEPTED?"
               onClick={() => router.push("/onboarding")}
               width={260}
               height={44}

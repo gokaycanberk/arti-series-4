@@ -26,6 +26,10 @@ export const DESC_BOX_BODY_LINE = 14;
 
 const INK = "#1A1A1A";
 
+/** 430px altında metin 4 satıra çıkar — kutu boyu aynı kalsın diye aralar daralır */
+const phoneFit = (narrow: number, normal: number) =>
+  `clamp(${narrow}px, calc((100vw - 429px) * 99), ${normal}px)`;
+
 export interface GameDescBoxProps {
   gameId: string;
   children: ReactNode;
@@ -47,14 +51,14 @@ export const GameDescBox = forwardRef<HTMLDivElement, GameDescBoxProps>(
           top: DESC_BOX_TOP,
           left: DESC_BOX_LEFT,
           display: "inline-flex",
-          padding: isPhone ? "10px 12px" : "16px 20px",
+          padding: isPhone ? `${phoneFit(5, 7)} 10px` : "16px 20px",
           flexDirection: "column",
           alignItems: "flex-start",
-          gap: isPhone ? 6 : DESC_BOX_TITLE_GAP,
+          gap: isPhone ? phoneFit(4, 5) : DESC_BOX_TITLE_GAP,
           backgroundColor: "#E5E5E5",
           border: SHELL_STROKE,
           width: isPhone ? PHONE_PANEL.width : DESC_BOX_WIDTH,
-          minHeight: isPhone ? PHONE_PANEL.stackHeight : undefined,
+          minHeight: isPhone ? PHONE_PANEL.descHeight : undefined,
           boxSizing: "border-box",
           ...style,
         }}
@@ -62,7 +66,7 @@ export const GameDescBox = forwardRef<HTMLDivElement, GameDescBoxProps>(
         {brand ? (
           <div
             className="flex w-full shrink-0 items-start overflow-hidden leading-none"
-            style={{ height: isPhone ? 15 : DESC_BOX_LOGO_H }}
+            style={{ height: isPhone ? phoneFit(14, 15) : DESC_BOX_LOGO_H }}
           >
             <Image
               src={brand.logoSrc}
@@ -80,7 +84,7 @@ export const GameDescBox = forwardRef<HTMLDivElement, GameDescBoxProps>(
             fontFamily: "var(--font-planc), serif",
             fontWeight: 400,
             fontSize: isPhone ? 9 : DESC_BOX_BODY_FONT,
-            lineHeight: `${isPhone ? 12 : DESC_BOX_BODY_LINE}px`,
+            lineHeight: isPhone ? phoneFit(10.5, 12) : `${DESC_BOX_BODY_LINE}px`,
             color: INK,
             whiteSpace: "pre-line",
           }}

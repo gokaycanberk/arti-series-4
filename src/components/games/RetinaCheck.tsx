@@ -59,7 +59,7 @@ const SIZE_DIFF = 2;
 const REVEAL_GUIDE_COLOR = "rgb(0, 255, 255)";
 const REVEAL_MEET_DURATION = 1.15;
 const REVEAL_ZOOM_DURATION = 1.65;
-const SCORE_AFTER_REVEAL = 800;
+const SCORE_AFTER_REVEAL = 400;
 const DESC_GAP = 36;
 
 /**

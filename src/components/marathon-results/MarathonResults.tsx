@@ -18,6 +18,8 @@ import {
   getDesignScale,
   getPlayerCardTop,
   getRingFit,
+  INTRO_BADGE_GROW,
+  INTRO_BADGE_HOLD,
   INTRO_BADGE_START,
   INTRO_BLUR_DURATION,
   INTRO_CARD_IN_DURATION,
@@ -347,8 +349,8 @@ export function MarathonResults({
     const tl = gsap.timeline({ defaults: { ease: "power2.out" } });
 
     const badgeSpinStart = INTRO_BADGE_START;
-    const badgeGrowDuration = 2.4;
-    const badgeShrinkStart = badgeSpinStart + badgeGrowDuration + 3.5;
+    const badgeGrowDuration = INTRO_BADGE_GROW;
+    const badgeShrinkStart = badgeSpinStart + badgeGrowDuration + INTRO_BADGE_HOLD;
     const stageDropStart = badgeShrinkStart + 0.75;
     const stageDropDuration = 1.8;
     const boardRevealStart = stageDropStart + 1.1;

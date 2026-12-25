@@ -19,6 +19,10 @@ export const INTRO_PLAY_BUTTON_SLOT_H = INTRO_PLAY_BUTTON_H + 24;
 /** Logo ↔ açıklama ↔ PLAY arası dikey boşluk (açıklama–PLAY referans) */
 export const INTRO_CARD_SECTION_GAP = "clamp(16px, 2.5vh, 28px)";
 
+/** Telefon — aralar daralır, içerik elipsin ortasına iner */
+export const PHONE_INTRO_GAP = 12;
+export const PHONE_INTRO_SHIFT = 12;
+
 /** Logo görsel yüksekliği — PNG alt boşluğu kırpılır; dar ekranda ene göre küçülür */
 export const INTRO_CARD_LOGO_H = "min(clamp(64px, 10vh, 110px), 11vw)";
 

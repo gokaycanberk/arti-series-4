@@ -509,7 +509,7 @@ export default function GradientGuru({
       setPhase("revealing");
       setShowReveal(true);
 
-      gsap.delayedCall(1.5, () => {
+      gsap.delayedCall(1, () => {
         setFlyScore(totalPts);
       });
     },

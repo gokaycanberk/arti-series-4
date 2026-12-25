@@ -78,7 +78,11 @@ const TAG_FADE_END = 9;
 const LAND_HOLD = 0.75;
 const LABEL_ROTATION = -20;
 
-const BONUS_COLOR = "#FFD52E";
+/** Etiket ve bonus kutusu sayıların renklerinden — ikisi hep farklı */
+function pickTagColors(): [string, string] {
+  const [label, bonus] = gsap.utils.shuffle([...SCORE_STACK_COLORS]);
+  return [label!, bonus!];
+}
 /** Etiket okunduktan sonra bonus kutusunun gelişi */
 const BONUS_DELAY = 0.45;
 const BONUS_COUNT_DURATION = 0.7;
@@ -121,6 +125,7 @@ export default function ScoreSideReveal({
   const onBonusLandRef = useRef(onBonusLand);
   // Bir kez seçilir; animasyon sürerken kelime değişmez
   const [picked] = useState(() => pickScoreLabel(points));
+  const [[labelColor, bonusColor]] = useState(pickTagColors);
   const label = labelOverride ?? picked?.text ?? null;
   const labelTier = picked?.tier ?? "ok";
   useEffect(() => {
@@ -485,13 +490,15 @@ export default function ScoreSideReveal({
       {label && (
         <div
           ref={labelRef}
-          className="pointer-events-none absolute left-0 top-0 border border-[#1A1A1A] bg-[#DFFFD1] whitespace-nowrap"
+          className="pointer-events-none absolute left-0 top-0 border border-[#1A1A1A] whitespace-nowrap"
+          data-score-label
           style={{
             fontFamily: "var(--font-planc), serif",
             fontWeight: 600,
             fontSize: scoreFontSize(charCount, LABEL_RATIO),
             lineHeight: 0.7,
             color: "#1A1A1A",
+            backgroundColor: labelColor,
             padding: LABEL_PAD,
             zIndex: SCORE_STACK_LAYERS + 2,
           }}
@@ -510,7 +517,7 @@ export default function ScoreSideReveal({
             fontSize: scoreFontSize(charCount, BONUS_RATIO),
             lineHeight: 0.7,
             color: "#1A1A1A",
-            backgroundColor: BONUS_COLOR,
+            backgroundColor: bonusColor,
             padding: LABEL_PAD,
             zIndex: SCORE_STACK_LAYERS + 3,
           }}

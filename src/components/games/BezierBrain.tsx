@@ -69,9 +69,9 @@ const PHONE_LETTER_AREA = {
 } as const;
 /** Telefon — parmağa bu kadar yakın (ekran px) en yakın nokta tutulur */
 const PHONE_TOUCH_REACH = 26;
-const GHOST_FADE_DURATION = 1.4;
-const SNAP_START_DELAY = 0.6;
-const SNAP_DURATION = 2.4;
+const GHOST_FADE_DURATION = 0.9;
+const SNAP_START_DELAY = 0.4;
+const SNAP_DURATION = 1.5;
 const SNAP_STAGGER = 0.1;
 const REVEAL_HOLD = 0.4;
 /** Done tuşu — bırakma animasyonu + fade */

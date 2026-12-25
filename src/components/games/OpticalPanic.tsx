@@ -211,9 +211,10 @@ export default function OpticalPanic({
     onDismiss: handleIntroDismiss,
   });
 
-  const RED_REVEAL_DELAY = 3000;
-  const SCORE_REVEAL_DELAY = 200;
-  const NOTE_AFTER_SCORE_DELAY = 400;
+  const RED_REVEAL_DELAY = 350;
+  const SCORE_REVEAL_DELAY = 750;
+  const NOTE_AFTER_SCORE_DELAY = 0;
+  const NOTE_HOLD = 1500;
 
   const getFallStartY = useCallback(() => {
     const container = containerRef.current;
@@ -365,7 +366,7 @@ export default function OpticalPanic({
         if (correctCharRef.current) {
           gsap.to(correctCharRef.current, {
             opacity: 1,
-            duration: 0.6,
+            duration: 0.35,
             ease: "power2.out",
           });
         }
@@ -665,7 +666,7 @@ export default function OpticalPanic({
       setTimeout(() => {
         onAnswer(points >= 500);
         onGameComplete?.();
-      }, NOTE_AFTER_SCORE_DELAY + 2000);
+      }, NOTE_AFTER_SCORE_DELAY + NOTE_HOLD);
     },
     [onAnswer, onGameComplete],
   );

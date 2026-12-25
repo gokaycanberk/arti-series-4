@@ -61,12 +61,15 @@ export const INTRO_HEX_HUD_FONT = 20;
 export const INTRO_HEX_CARD_FONT = 35;
 
 /** Giriş animasyon süreleri (saniye) */
-export const INTRO_BLUR_DURATION = 1.5;
-export const INTRO_HUD_EXIT_START = 2.0;
-export const INTRO_HUD_EXIT_DURATION = 1.0;
-export const INTRO_CARD_IN_START = 2.7;
-export const INTRO_CARD_IN_DURATION = 1.3;
-export const INTRO_BADGE_START = 4.2;
+export const INTRO_BLUR_DURATION = 0.7;
+export const INTRO_HUD_EXIT_START = 0.3;
+export const INTRO_HUD_EXIT_DURATION = 0.6;
+export const INTRO_CARD_IN_START = 0.7;
+export const INTRO_CARD_IN_DURATION = 0.9;
+export const INTRO_BADGE_START = 1.4;
+/** Halkanın açılışı ve okunma süresi */
+export const INTRO_BADGE_GROW = 1.2;
+export const INTRO_BADGE_HOLD = 1.8;
 
 export const BUTTON_HEIGHT = 77;
 export const BUTTONS_BOTTOM = 32;

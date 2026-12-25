@@ -5,6 +5,19 @@ export function scoreFromDistance(distance: number): number {
   return Math.round(1000 * (1 - d / MAX_DISTANCE));
 }
 
+/** Optical Panic — artan her saniyenin ek puanı */
+const SPEED_BONUS_PER_SECOND = 10;
+/** Bu puanın altında hız bonusu yok — isabetsiz acele ödüllenmesin */
+const SPEED_BONUS_MIN_POINTS = 300;
+/** Bonusla birlikte bir turun tavanı */
+const MAX_ROUND_POINTS = 1000;
+
+export function speedBonus(points: number, secondsLeft: number): number {
+  if (points < SPEED_BONUS_MIN_POINTS) return 0;
+  const bonus = Math.max(0, Math.round(secondsLeft)) * SPEED_BONUS_PER_SECOND;
+  return Math.min(bonus, MAX_ROUND_POINTS - points);
+}
+
 interface NormalizedPoint {
   x: number;
   y: number;

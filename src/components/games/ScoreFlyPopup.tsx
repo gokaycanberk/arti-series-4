@@ -11,6 +11,9 @@ interface ScoreFlyPopupProps {
   targetId?: string;
   label?: string | null;
   flyToScore?: boolean;
+  /** Puan etiketinden sonra gelen ek puan kutusu */
+  bonus?: { label: string; points: number } | null;
+  onBonusLand?: () => void;
 }
 
 /** Ortak skor popup — konum viewport merkezi (ScoreSideReveal) */
@@ -21,6 +24,8 @@ export default function ScoreFlyPopup({
   targetId,
   label,
   flyToScore = true,
+  bonus,
+  onBonusLand,
 }: ScoreFlyPopupProps) {
   if (!flyToScore) return null;
 
@@ -31,6 +36,8 @@ export default function ScoreFlyPopup({
       onComplete={onComplete}
       targetId={targetId}
       label={label}
+      bonus={bonus}
+      onBonusLand={onBonusLand}
     />
   );
 }

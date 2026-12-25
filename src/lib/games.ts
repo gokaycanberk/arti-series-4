@@ -1,3 +1,4 @@
+import { OPTICAL_PANIC_FALL_SECONDS } from "@/lib/opticalPanicWords";
 import type { Game } from "@/types";
 
 /** Obje bağlamına `Game` türünü bağlayarak `category/difficulty` genişlemesini engelle. */
@@ -13,7 +14,7 @@ export const GAMES = [
     category: "typography",
     description:
       "Use the arrow keys to guide the falling letter into the right spot then press done and let's see how type nerd you really are.",
-    duration: 30,
+    duration: OPTICAL_PANIC_FALL_SECONDS,
     difficulty: "hard",
     order: 1,
   }),

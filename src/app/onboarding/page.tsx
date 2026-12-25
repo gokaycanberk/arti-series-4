@@ -17,6 +17,7 @@ import {
   getMarathonRepeats,
 } from "@/lib/marathon";
 import { getMarathonDevConfig } from "@/lib/marathonDev";
+import { OPTICAL_PANIC_FALL_SECONDS } from "@/lib/opticalPanicWords";
 import { TEST_MODE } from "@/lib/testMode";
 import { pickGradientGuruSession } from "@/lib/gradientGuruVariations";
 import { useGameStore } from "@/stores/gameStore";
@@ -54,7 +55,7 @@ const MARATHON_GAMES: MarathonEntry[] = [
   {
     resetKey: "optical-panic",
     name: "OPTICAL PANIC",
-    duration: 30,
+    duration: OPTICAL_PANIC_FALL_SECONDS,
     Component: OpticalPanic,
   },
   {

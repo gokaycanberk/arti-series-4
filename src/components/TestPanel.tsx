@@ -39,9 +39,11 @@ export function TestPanel({
 }: TestPanelProps) {
   const [open, setOpen] = useState(false);
   const [autoPlay, setAutoPlay] = useState(getTestAutoPlay);
-  const [sample, setSample] = useState<{ points: number; run: number } | null>(
-    null,
-  );
+  const [sample, setSample] = useState<{
+    points: number;
+    bonus: number;
+    run: number;
+  } | null>(null);
 
   const isBezier = current && games[current.gameIndex]?.id === "bezier-brain";
 
@@ -72,6 +74,7 @@ export function TestPanel({
         <ScoreSideReveal
           key={sample.run}
           points={sample.points}
+          bonus={{ label: "SPEED BONUS", points: sample.bonus }}
           placement={isBezier ? "right" : "center"}
           onComplete={() => setSample(null)}
         />
@@ -141,6 +144,7 @@ export function TestPanel({
                     onClick={() =>
                       setSample((prev) => ({
                         points,
+                        bonus: 0,
                         run: (prev?.run ?? 0) + 1,
                       }))
                     }
@@ -149,6 +153,20 @@ export function TestPanel({
                   </button>
                 ))}
               </div>
+              <button
+                type="button"
+                className={`${BUTTON} mt-1 w-full`}
+                disabled={!current}
+                onClick={() =>
+                  setSample((prev) => ({
+                    points: 820,
+                    bonus: 70,
+                    run: (prev?.run ?? 0) + 1,
+                  }))
+                }
+              >
+                820 + SPEED BONUS
+              </button>
             </div>
 
             <label className="flex cursor-pointer items-center gap-2">

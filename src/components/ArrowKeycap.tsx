@@ -8,6 +8,7 @@ import {
   useImperativeHandle,
   useRef,
   type CSSProperties,
+  type PointerEvent,
 } from "react";
 
 export interface ArrowKeycapHandle {
@@ -18,6 +19,8 @@ export interface ArrowKeycapHandle {
 interface ArrowKeycapProps {
   direction: "left" | "right" | "down";
   onPress?: () => void;
+  /** Basılı tutma bitti (parmak/fare kalktı) */
+  onRelease?: () => void;
   className?: string;
   style?: CSSProperties;
   ariaLabel?: string;
@@ -29,7 +32,7 @@ interface ArrowKeycapProps {
 
 const ArrowKeycap = forwardRef<ArrowKeycapHandle, ArrowKeycapProps>(
   function ArrowKeycap(
-    { direction, onPress, className = "", style, ariaLabel, keyWidth = 64, keyHeight = 32, edgeAlign },
+    { direction, onPress, onRelease, className = "", style, ariaLabel, keyWidth = 64, keyHeight = 32, edgeAlign },
     ref,
   ) {
     const uid = useId().replace(/:/g, "");
@@ -59,8 +62,7 @@ const ArrowKeycap = forwardRef<ArrowKeycapHandle, ArrowKeycapProps>(
     const idTop = `ak-top-${uid}`;
     const idOutline = `ak-outline-${uid}`;
     const idShaft = `ak-shaft-${uid}`;
-    const idHeadT = `ak-head-t-${uid}`;
-    const idHeadB = `ak-head-b-${uid}`;
+    const idHead = `ak-head-${uid}`;
 
     const pts = (arr: { x: number; y: number }[]) =>
       arr.map((p) => `${p.x},${p.y}`).join(" ");
@@ -103,8 +105,7 @@ const ArrowKeycap = forwardRef<ArrowKeycapHandle, ArrowKeycapProps>(
 
         const d = [
           `M${tl.x},${tl.y} L${tr.x},${tr.y} L${fTR.x},${fTR.y} L${fBR.x},${fBR.y} L${fBL.x},${fBL.y} L${bl.x},${bl.y} Z`,
-          `M${tr.x},${tr.y} L${br.x},${br.y}`,
-          `M${br.x},${br.y} L${bl.x},${bl.y}`,
+          `M${tr.x},${tr.y} L${br.x},${br.y} L${bl.x},${bl.y}`,
           `M${br.x},${br.y} L${fBR.x},${fBR.y}`,
           `M${bl.x},${bl.y} L${fBL.x},${fBL.y}`,
         ].join(" ");
@@ -116,27 +117,43 @@ const ArrowKeycap = forwardRef<ArrowKeycapHandle, ArrowKeycapProps>(
         const ah = Math.round(H * 0.19);
         const glyphColor = p > 0.5 ? BG : INK;
 
+        // Uç tek parça çizilir — iki kol köşede boşluksuz birleşir
+        const setHead = (...points: { x: number; y: number }[]) =>
+          svg.querySelector(`#${idHead}`)!.setAttribute("points", pts(points));
+
         if (direction === "left") {
           setLine(idShaft, cx + aw / 2, cy, cx - aw / 2, cy);
-          setLine(idHeadT, cx - aw / 2, cy, cx - aw / 2 + ah, cy - ah);
-          setLine(idHeadB, cx - aw / 2, cy, cx - aw / 2 + ah, cy + ah);
+          const tip = { x: cx - aw / 2, y: cy };
+          setHead(
+            { x: tip.x + ah, y: cy - ah },
+            tip,
+            { x: tip.x + ah, y: cy + ah },
+          );
         } else if (direction === "right") {
           setLine(idShaft, cx - aw / 2, cy, cx + aw / 2, cy);
-          setLine(idHeadT, cx + aw / 2, cy, cx + aw / 2 - ah, cy - ah);
-          setLine(idHeadB, cx + aw / 2, cy, cx + aw / 2 - ah, cy + ah);
+          const tip = { x: cx + aw / 2, y: cy };
+          setHead(
+            { x: tip.x - ah, y: cy - ah },
+            tip,
+            { x: tip.x - ah, y: cy + ah },
+          );
         } else {
           // down — dikey mil, aşağı bakan uç
           const av = Math.round(H * 0.25);
           setLine(idShaft, cx, cy - av, cx, cy + av);
-          setLine(idHeadT, cx, cy + av, cx - ah, cy + av - ah);
-          setLine(idHeadB, cx, cy + av, cx + ah, cy + av - ah);
+          const tip = { x: cx, y: cy + av };
+          setHead(
+            { x: cx - ah, y: tip.y - ah },
+            tip,
+            { x: cx + ah, y: tip.y - ah },
+          );
         }
 
-        svg.querySelectorAll(`#glyph-${uid} line`).forEach((line) => {
-          line.setAttribute("stroke", glyphColor);
+        svg.querySelectorAll(`#glyph-${uid} > *`).forEach((part) => {
+          part.setAttribute("stroke", glyphColor);
         });
       },
-      [direction, idBottom, idHeadB, idHeadT, idOutline, idRight, idShaft, idTop, uid, W, H],
+      [direction, idBottom, idHead, idOutline, idRight, idShaft, idTop, uid, W, H],
     );
 
     const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -175,23 +192,28 @@ const ArrowKeycap = forwardRef<ArrowKeycapHandle, ArrowKeycapProps>(
     useEffect(() => {
       draw(0);
 
-      const handleUp = () => {
-        if (targetRef.current === 1) release();
-      };
-
-      document.addEventListener("mouseup", handleUp);
-      document.addEventListener("touchend", handleUp);
-
       return () => {
-        document.removeEventListener("mouseup", handleUp);
-        document.removeEventListener("touchend", handleUp);
         if (rafRef.current) cancelAnimationFrame(rafRef.current);
       };
-    }, [draw, release]);
+    }, [draw]);
 
-    const handleDown = () => {
+    const heldPointerRef = useRef<number | null>(null);
+
+    const handleDown = (e: PointerEvent<SVGSVGElement>) => {
+      if (e.button !== 0 || heldPointerRef.current !== null) return;
+      e.preventDefault();
+      heldPointerRef.current = e.pointerId;
+      e.currentTarget.setPointerCapture(e.pointerId);
       press();
       onPress?.();
+    };
+
+    // Her tuş kendi parmağını izler — ikisi aynı anda basılı tutulabilir
+    const handleUp = (e: PointerEvent<SVGSVGElement>) => {
+      if (heldPointerRef.current !== e.pointerId) return;
+      heldPointerRef.current = null;
+      release();
+      onRelease?.();
     };
 
   return (
@@ -201,7 +223,13 @@ const ArrowKeycap = forwardRef<ArrowKeycapHandle, ArrowKeycapProps>(
         width={svgW}
         height={svgH}
         viewBox={`${viewBoxX} 0 ${svgW} ${svgH}`}
-        style={{ cursor: "pointer", overflow: "visible", display: "block" }}
+        style={{
+          cursor: "pointer",
+          overflow: "visible",
+          display: "block",
+          touchAction: "none",
+          WebkitTouchCallout: "none",
+        }}
         role="button"
         aria-label={
           ariaLabel ??
@@ -211,14 +239,11 @@ const ArrowKeycap = forwardRef<ArrowKeycapHandle, ArrowKeycapProps>(
               ? "Move right"
               : "Speed up")
         }
-        onMouseDown={(e) => {
-          e.preventDefault();
-          handleDown();
-        }}
-        onTouchStart={(e) => {
-          e.preventDefault();
-          handleDown();
-        }}
+        onPointerDown={handleDown}
+        onPointerUp={handleUp}
+        onPointerCancel={handleUp}
+        onLostPointerCapture={handleUp}
+        onContextMenu={(e) => e.preventDefault()}
       >
         <polygon id={idRight} fill={BG} stroke="none" />
         <polygon id={idBottom} fill={BG} stroke="none" />
@@ -238,16 +263,12 @@ const ArrowKeycap = forwardRef<ArrowKeycapHandle, ArrowKeycapProps>(
             strokeWidth="1.5"
             strokeLinecap="butt"
           />
-          <line
-            id={idHeadT}
+          <polyline
+            id={idHead}
+            fill="none"
             stroke={INK}
             strokeWidth="1.5"
-            strokeLinecap="butt"
-          />
-          <line
-            id={idHeadB}
-            stroke={INK}
-            strokeWidth="1.5"
+            strokeLinejoin="miter"
             strokeLinecap="butt"
           />
         </g>

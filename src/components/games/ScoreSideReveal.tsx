@@ -34,6 +34,9 @@ interface ScoreSideRevealProps {
   onComplete?: () => void;
   targetId?: string;
   label?: string | null;
+  /** Etiketin üstüne ikinci kutu çarpar, sayı bu kadar yukarı sayar */
+  bonus?: { label: string; points: number } | null;
+  onBonusLand?: () => void;
 }
 
 /** Figma 1920 genişlikte 200px rakam; diğer tüm ölçüler buna oranlı */
@@ -43,6 +46,8 @@ const CHAR_WIDTH_EM = 0.6;
 const EDGE_GAP = 16;
 /** Figma: 200px rakama 80px etiket */
 const LABEL_RATIO = 0.4;
+/** Bonus kutusu etiketten biraz küçük */
+const BONUS_RATIO = 0.27;
 /** Büyük rakamın yarı yüksekliği (font boyuna oranla) */
 const GLYPH_HALF_EM = 0.38;
 
@@ -63,6 +68,13 @@ const PRE_FLY_HOLD = 0.7;
 const FLY_STEP = 0.077;
 const LABEL_FADE = 0.28;
 const LABEL_ROTATION = -20;
+
+const BONUS_COLOR = "#FFD52E";
+/** Etiket okunduktan sonra bonus kutusunun gelişi */
+const BONUS_DELAY = 0.45;
+const BONUS_COUNT_DURATION = 0.7;
+/** Bonus kutusu etiketin alt kenarına biner (200px rakama göre px) */
+const BONUS_OFFSET_Y = 96;
 
 function readScoreTarget(targetId: string): Point | null {
   const el = document.getElementById(targetId);
@@ -87,25 +99,35 @@ export default function ScoreSideReveal({
   onComplete,
   targetId = "gs-score-digits",
   label: labelOverride,
+  bonus = null,
+  onBonusLand,
 }: ScoreSideRevealProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const layerRefs = useRef<(HTMLSpanElement | null)[]>([]);
   const labelRef = useRef<HTMLDivElement>(null);
+  const bonusRef = useRef<HTMLDivElement>(null);
   const onSceneExitRef = useRef(onSceneExit);
   const onScoreLandRef = useRef(onScoreLand);
   const onCompleteRef = useRef(onComplete);
+  const onBonusLandRef = useRef(onBonusLand);
   const label = labelOverride ?? getScoreLabel(points);
   const text = `+${points}`;
+  const bonusLabel = bonus && bonus.points > 0 ? bonus.label : null;
+  const bonusPoints = bonusLabel ? bonus!.points : 0;
+  /** Sayı bonusla büyüyünce de sığsın diye boy son hâline göre seçilir */
+  const charCount = `+${points + bonusPoints}`.length;
 
   useEffect(() => {
     onSceneExitRef.current = onSceneExit;
     onScoreLandRef.current = onScoreLand;
     onCompleteRef.current = onComplete;
-  }, [onSceneExit, onScoreLand, onComplete]);
+    onBonusLandRef.current = onBonusLand;
+  }, [onSceneExit, onScoreLand, onComplete, onBonusLand]);
 
   useLayoutEffect(() => {
     const root = rootRef.current;
     const labelEl = labelRef.current;
+    const bonusEl = bonusRef.current;
     const firstLayer = layerRefs.current[0];
     if (!root || !firstLayer) return;
 
@@ -167,6 +189,21 @@ export default function ScoreSideReveal({
           opacity: 0,
           scale: labelImpact?.startScale ?? 0,
           rotation: labelImpact?.startRotation ?? LABEL_ROTATION,
+          transformOrigin: "50% 50%",
+        });
+      }
+
+      if (bonusEl) {
+        // Rastgele yapıştırılmış gibi: etikete ters yönde, hafif kayık
+        setCenter(
+          bonusEl,
+          base.x + (flight.label.x + gsap.utils.random(-14, 26)) * unit,
+          base.y + (flight.label.y + BONUS_OFFSET_Y) * unit,
+        );
+        gsap.set(bonusEl, {
+          opacity: 0,
+          scale: 3.4,
+          rotation: gsap.utils.random(2, 9) + 12,
           transformOrigin: "50% 50%",
         });
       }
@@ -258,6 +295,46 @@ export default function ScoreSideReveal({
         tl.add(() => onScoreLandRef.current?.(), labelAt);
       }
 
+      if (bonusEl) {
+        const impact = getLabelImpact("SMOOTH!");
+        const bonusAt = tl.duration() + BONUS_DELAY;
+        const count = { value: points };
+
+        tl.to(
+          bonusEl,
+          {
+            opacity: 1,
+            scale: impact.overshoot,
+            rotation: gsap.utils.random(2, 9),
+            duration: impact.slam,
+            ease: "power4.in",
+          },
+          bonusAt,
+        );
+        tl.to(
+          bonusEl,
+          { scale: 1, duration: impact.settle, ease: "power2.out" },
+          bonusAt + impact.slam,
+        );
+        // Alttaki puan sayaç gibi yükselir
+        tl.to(
+          count,
+          {
+            value: points + bonusPoints,
+            duration: BONUS_COUNT_DURATION,
+            ease: "power1.out",
+            onUpdate: () => {
+              const shown = `+${Math.round(count.value)}`;
+              layerRefs.current.forEach((layer) => {
+                if (layer) layer.textContent = shown;
+              });
+            },
+            onComplete: () => onBonusLandRef.current?.(),
+          },
+          bonusAt + impact.slam + impact.settle,
+        );
+      }
+
       tl.to({}, { duration: PRE_FLY_HOLD });
 
       const flyAt = tl.duration();
@@ -266,7 +343,7 @@ export default function ScoreSideReveal({
       if (!scoreBox) {
         tl.add(startSceneExit, flyAt);
         tl.to(
-          [...layerRefs.current, labelEl].filter((el) => el !== null),
+          [...layerRefs.current, labelEl, bonusEl].filter((el) => el !== null),
           { opacity: 0, scale: 0.5, duration: 0.35, ease: "power2.in" },
           flyAt,
         );
@@ -292,6 +369,25 @@ export default function ScoreSideReveal({
         );
         tl.to(
           labelEl,
+          { opacity: 0, scale: 0.3, duration: LABEL_FADE, ease: "power2.in" },
+          flyAt + snapshotDuration,
+        );
+      }
+
+      if (bonusEl) {
+        tl.to(
+          bonusEl,
+          {
+            x: `+=${(flight.labelFly.x - flight.label.x) * unit}`,
+            y: `+=${(flight.labelFly.y - flight.label.y - BONUS_OFFSET_Y / 2) * unit}`,
+            scale: 0.5,
+            duration: snapshotDuration,
+            ease: "power1.inOut",
+          },
+          flyAt,
+        );
+        tl.to(
+          bonusEl,
           { opacity: 0, scale: 0.3, duration: LABEL_FADE, ease: "power2.in" },
           flyAt + snapshotDuration,
         );
@@ -334,7 +430,7 @@ export default function ScoreSideReveal({
     return () => {
       ctx.revert();
     };
-  }, [placement, points, label, targetId]);
+  }, [placement, points, label, bonusPoints, targetId]);
 
   return (
     <div
@@ -351,7 +447,7 @@ export default function ScoreSideReveal({
           style={{
             fontFamily: "var(--font-planc), serif",
             fontWeight: 500,
-            fontSize: scoreFontSize(text.length),
+            fontSize: scoreFontSize(charCount),
             lineHeight: 1,
             WebkitTextStroke: "1.5px #1A1A1A",
             color,
@@ -371,7 +467,7 @@ export default function ScoreSideReveal({
           style={{
             fontFamily: "var(--font-planc), serif",
             fontWeight: 600,
-            fontSize: scoreFontSize(text.length, LABEL_RATIO),
+            fontSize: scoreFontSize(charCount, LABEL_RATIO),
             lineHeight: 0.7,
             color: "#1A1A1A",
             padding: LABEL_PAD,
@@ -379,6 +475,25 @@ export default function ScoreSideReveal({
           }}
         >
           {label}
+        </div>
+      )}
+
+      {bonusLabel && (
+        <div
+          ref={bonusRef}
+          className="pointer-events-none absolute left-0 top-0 border border-[#1A1A1A] whitespace-nowrap"
+          style={{
+            fontFamily: "var(--font-planc), serif",
+            fontWeight: 600,
+            fontSize: scoreFontSize(charCount, BONUS_RATIO),
+            lineHeight: 0.7,
+            color: "#1A1A1A",
+            backgroundColor: BONUS_COLOR,
+            padding: LABEL_PAD,
+            zIndex: SCORE_STACK_LAYERS + 3,
+          }}
+        >
+          {bonusLabel}
         </div>
       )}
     </div>

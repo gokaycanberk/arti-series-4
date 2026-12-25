@@ -13,7 +13,7 @@ import {
 } from "@/lib/gameShellLayout";
 import { GameIntroOverlay } from "@/components/GameIntroOverlay";
 import ScoreFlyPopup from "@/components/games/ScoreFlyPopup";
-import { scoreFromDistance } from "@/components/games/scoreUtils";
+import { scoreFromDistance, speedBonus } from "@/components/games/scoreUtils";
 import {
   introPendingPhase,
   prepareGameContentHidden,
@@ -23,6 +23,7 @@ import {
 import { useGameIntroPlay } from "@/lib/useGameIntroPlay";
 import { useSiteMenuOptional } from "@/components/site-menu";
 import {
+  OPTICAL_PANIC_FALL_SECONDS,
   pickOpticalPanicRound,
   type OpticalPanicRound,
 } from "@/lib/opticalPanicWords";
@@ -49,6 +50,21 @@ type Phase = "waiting" | "intro" | "playing" | "landed";
 
 const WORD_BOTTOM = "14%";
 const SPAWN_OFFSET_FROM_TOP = 8;
+
+type HeldKey = "left" | "right" | "down";
+
+/** Tek dokunuş — ince ayar (px) */
+const STEP_SIZE = 2;
+/** Yana basılı tutma: kısa bekleme, sonra giderek hızlanan kayma (px/s) */
+const SLIDE_DELAY = 0.16;
+const SLIDE_SPEED_MIN = 60;
+const SLIDE_SPEED_MAX = 420;
+const SLIDE_RAMP_SECONDS = 1;
+/** Aşağı ok basılıyken düşme çarpanı; geçiş yumuşak */
+const SPEED_BOOST = 3;
+const SPEED_EASE_TAU = 0.08;
+/** Kelime çizgisi harflerin tabanına bu kadar biner — arada boşluk görünmez */
+const BASELINE_OVERLAP_PX = 1;
 
 /**
  * Harfin tipografik BASELINE'ı (viewport y). Çizgiyi buna hizalarız: düz tabanlı
@@ -95,7 +111,10 @@ export default function OpticalPanic({
     ),
   );
   const [landed, setLanded] = useState(false);
-  const [flyScore, setFlyScore] = useState<number | null>(null);
+  const [flyScore, setFlyScore] = useState<{
+    points: number;
+    bonus: number;
+  } | null>(null);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const fallingRef = useRef<HTMLDivElement>(null);
@@ -118,7 +137,12 @@ export default function OpticalPanic({
   const fallingWordWrapRef = useRef<HTMLDivElement>(null);
   const handleLandRef = useRef<() => void>(() => {});
   const landedRef = useRef(false);
-  const speedBoostTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** Basılı tuşlar → ne kadardır basılı (sn) */
+  const heldRef = useRef(new Map<HeldKey, number>());
+  /** Bu turda aşağı ok kullanıldı mı — hız bonusu yalnızca o zaman */
+  const boostedRef = useRef(false);
+  const slideRangeRef = useRef({ min: -Infinity, max: Infinity });
+  const timeLeftRef = useRef(timeLeft);
   const isMenuPausedRef = useRef(false);
   const menu = useSiteMenuOptional();
   const isMenuPaused = menu?.isOpen ?? false;
@@ -137,6 +161,9 @@ export default function OpticalPanic({
   useEffect(() => {
     isMenuPausedRef.current = isMenuPaused;
   }, [isMenuPaused]);
+  useEffect(() => {
+    timeLeftRef.current = timeLeft;
+  }, [timeLeft]);
 
   const handleIntroDismiss = useCallback(() => {
     onIntroCompleteRef.current();
@@ -154,11 +181,6 @@ export default function OpticalPanic({
     onDismiss: handleIntroDismiss,
   });
 
-  const FALL_DURATION = 13;
-  const STEP_SIZE = 2;
-  /** Aşağı ok — kısa süreli hız artışı, sonra normale döner */
-  const SPEED_BOOST = 2;
-  const BOOST_DURATION_MS = 500;
   const RED_REVEAL_DELAY = 3000;
   const SCORE_REVEAL_DELAY = 200;
   const NOTE_AFTER_SCORE_DELAY = 400;
@@ -226,9 +248,7 @@ export default function OpticalPanic({
         inkBottom = Math.max(inkBottom, getInkBottom(glyph));
       });
       const gap = line.getBoundingClientRect().top - inkBottom;
-      if (gap > 0.5) {
-        line.style.marginTop = `-${gap}px`;
-      }
+      line.style.marginTop = `${-(gap + BASELINE_OVERLAP_PX)}px`;
     }
 
     syncFallingRow();
@@ -285,10 +305,7 @@ export default function OpticalPanic({
     setLanded(false);
     landedRef.current = false;
     setFlyScore(null);
-    if (speedBoostTimerRef.current) {
-      clearTimeout(speedBoostTimerRef.current);
-      speedBoostTimerRef.current = null;
-    }
+    boostedRef.current = false;
   }, [getFallStartY, sequenceIndex]);
 
   useEffect(() => {
@@ -301,10 +318,8 @@ export default function OpticalPanic({
       // Harf oturdu — süreyi durdur
       endGameRef.current?.();
 
-      if (speedBoostTimerRef.current) {
-        clearTimeout(speedBoostTimerRef.current);
-        speedBoostTimerRef.current = null;
-      }
+      heldRef.current.clear();
+      const secondsLeft = timeLeftRef.current;
 
       animRef.current?.kill();
       if (fallingRef.current) {
@@ -314,6 +329,7 @@ export default function OpticalPanic({
       const currentX = gsap.getProperty(fallingRef.current, "x") as number;
       const distance = Math.abs(typeof currentX === "number" ? currentX : 0);
       const points = scoreFromDistance(distance);
+      const bonus = boostedRef.current ? speedBonus(points, secondsLeft) : 0;
 
       setTimeout(() => {
         if (correctCharRef.current) {
@@ -326,7 +342,7 @@ export default function OpticalPanic({
       }, RED_REVEAL_DELAY);
 
       setTimeout(() => {
-        setFlyScore(points);
+        setFlyScore({ points, bonus });
       }, RED_REVEAL_DELAY + SCORE_REVEAL_DELAY);
     };
   }, [addRoundScore, onAnswer]);
@@ -426,9 +442,19 @@ export default function OpticalPanic({
       alignBaseline();
       gsap.set(el, { y: startY, x: fallingXRef.current, visibility: "visible" });
 
+      // Harf hızlanınca ekrandan çıkmasın
+      const glyph = el.children[currentWord.missingIndex];
+      if (glyph) {
+        const rect = glyph.getBoundingClientRect();
+        slideRangeRef.current = {
+          min: fallingXRef.current - rect.left,
+          max: fallingXRef.current + window.innerWidth - rect.right,
+        };
+      }
+
       animRef.current = gsap.to(el, {
         y: 0,
-        duration: FALL_DURATION,
+        duration: OPTICAL_PANIC_FALL_SECONDS,
         ease: "none",
         onComplete: () => {
           const finalY = gsap.getProperty(el, "y") as number;
@@ -447,13 +473,9 @@ export default function OpticalPanic({
 
     return () => {
       cancelAnimationFrame(frameId);
-      if (speedBoostTimerRef.current) {
-        clearTimeout(speedBoostTimerRef.current);
-        speedBoostTimerRef.current = null;
-      }
       animRef.current?.kill();
     };
-  }, [phase, isPlaying, landed, round, getFallStartY, alignBaseline]);
+  }, [phase, isPlaying, landed, round, currentWord, getFallStartY, alignBaseline]);
 
   // Menü açıkken düşme animasyonunu duraklat
   useEffect(() => {
@@ -463,10 +485,7 @@ export default function OpticalPanic({
 
     if (isMenuPaused) {
       tween.pause();
-      if (speedBoostTimerRef.current) {
-        clearTimeout(speedBoostTimerRef.current);
-        speedBoostTimerRef.current = null;
-      }
+      heldRef.current.clear();
       tween.timeScale(1);
     } else if (isPlaying) {
       tween.resume();
@@ -483,77 +502,111 @@ export default function OpticalPanic({
     handleLandRef.current();
   }, [isPlaying, phase, timeLeft]);
 
-  const moveLeft = useCallback(() => {
-    if (landed || phase !== "playing" || isMenuPaused || !fallingRef.current) return;
-    fallingXRef.current -= STEP_SIZE;
+  const slideBy = useCallback((dx: number) => {
+    if (!fallingRef.current) return;
+    const { min, max } = slideRangeRef.current;
+    fallingXRef.current = gsap.utils.clamp(min, max, fallingXRef.current + dx);
     gsap.set(fallingRef.current, { x: fallingXRef.current });
-  }, [landed, phase, isMenuPaused]);
+  }, []);
 
-  const moveRight = useCallback(() => {
-    if (landed || phase !== "playing" || isMenuPaused || !fallingRef.current) return;
-    fallingXRef.current += STEP_SIZE;
-    gsap.set(fallingRef.current, { x: fallingXRef.current });
-  }, [landed, phase, isMenuPaused]);
+  const canControl = !landed && phase === "playing" && !isMenuPaused;
 
-  // Aşağı ok — kısa süreli hız artışı, sonra normale döner
-  const speedUp = useCallback(() => {
-    if (landed || phase !== "playing" || isMenuPaused) return;
-    const tween = animRef.current;
-    if (!tween) return;
+  const holdKey = useCallback(
+    (key: HeldKey) => {
+      if (!canControl) return;
+      heldRef.current.set(key, 0);
+      if (key === "left") slideBy(-STEP_SIZE);
+      else if (key === "right") slideBy(STEP_SIZE);
+    },
+    [canControl, slideBy],
+  );
 
-    tween.timeScale(SPEED_BOOST);
+  const releaseKey = useCallback((key: HeldKey) => {
+    heldRef.current.delete(key);
+  }, []);
 
-    if (speedBoostTimerRef.current) {
-      clearTimeout(speedBoostTimerRef.current);
-    }
+  // Basılı tuşlar — aşağı: tuttukça hızlı iniş; yan: tuttukça hızlanan kayma
+  useEffect(() => {
+    if (!canControl || !isPlaying) return;
+    const held = heldRef.current;
 
-    speedBoostTimerRef.current = setTimeout(() => {
-      speedBoostTimerRef.current = null;
-      if (!landedRef.current && animRef.current) {
-        animRef.current.timeScale(1);
+    const tick = (_time: number, deltaMs: number) => {
+      const dt = Math.min(deltaMs / 1000, 0.05);
+      const tween = animRef.current;
+
+      if (tween) {
+        const boosting = held.has("down");
+        if (boosting) boostedRef.current = true;
+        const target = boosting ? SPEED_BOOST : 1;
+        const current = tween.timeScale();
+        tween.timeScale(
+          current + (target - current) * (1 - Math.exp(-dt / SPEED_EASE_TAU)),
+        );
       }
-    }, BOOST_DURATION_MS);
-  }, [landed, phase, isMenuPaused]);
+
+      let slide = 0;
+      for (const key of ["left", "right"] as const) {
+        const before = held.get(key);
+        if (before === undefined) continue;
+        const heldFor = before + dt;
+        held.set(key, heldFor);
+        if (heldFor < SLIDE_DELAY) continue;
+        const ramp = Math.min((heldFor - SLIDE_DELAY) / SLIDE_RAMP_SECONDS, 1);
+        const speed =
+          SLIDE_SPEED_MIN + (SLIDE_SPEED_MAX - SLIDE_SPEED_MIN) * ramp * ramp;
+        slide += (key === "left" ? -1 : 1) * speed * dt;
+      }
+      if (slide !== 0) slideBy(slide);
+    };
+
+    gsap.ticker.add(tick);
+    return () => gsap.ticker.remove(tick);
+  }, [canControl, isPlaying, slideBy]);
 
   useEffect(() => {
+    const keys: Record<
+      string,
+      { key: HeldKey; cap: React.RefObject<ArrowKeycapHandle | null> }
+    > = {
+      ArrowLeft: { key: "left", cap: leftKeyRef },
+      ArrowRight: { key: "right", cap: rightKeyRef },
+      ArrowDown: { key: "down", cap: downKeyRef },
+    };
+
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (isMenuPaused) return;
-      if (e.key === "ArrowLeft") {
-        e.preventDefault();
-        leftKeyRef.current?.press();
-        moveLeft();
-      } else if (e.key === "ArrowRight") {
-        e.preventDefault();
-        rightKeyRef.current?.press();
-        moveRight();
-      } else if (e.key === "ArrowDown") {
-        e.preventDefault();
-        if (e.repeat) return;
-        downKeyRef.current?.press();
-        speedUp();
-      }
+      const entry = keys[e.key];
+      if (!entry || isMenuPaused) return;
+      e.preventDefault();
+      if (e.repeat) return;
+      entry.cap.current?.press();
+      holdKey(entry.key);
     };
 
     const handleKeyUp = (e: KeyboardEvent) => {
-      if (e.key === "ArrowLeft") {
-        e.preventDefault();
-        leftKeyRef.current?.release();
-      } else if (e.key === "ArrowRight") {
-        e.preventDefault();
-        rightKeyRef.current?.release();
-      } else if (e.key === "ArrowDown") {
-        e.preventDefault();
-        downKeyRef.current?.release();
+      const entry = keys[e.key];
+      if (!entry) return;
+      e.preventDefault();
+      entry.cap.current?.release();
+      releaseKey(entry.key);
+    };
+
+    // Sekme değişince keyup gelmez — tuş basılı kalmasın
+    const releaseAll = () => {
+      for (const { key, cap } of Object.values(keys)) {
+        cap.current?.release();
+        releaseKey(key);
       }
     };
 
     window.addEventListener("keydown", handleKeyDown);
     window.addEventListener("keyup", handleKeyUp);
+    window.addEventListener("blur", releaseAll);
     return () => {
       window.removeEventListener("keydown", handleKeyDown);
       window.removeEventListener("keyup", handleKeyUp);
+      window.removeEventListener("blur", releaseAll);
     };
-  }, [moveLeft, moveRight, speedUp, isMenuPaused]);
+  }, [holdKey, releaseKey, isMenuPaused]);
 
   const handleScoreLand = useCallback(
     (points: number) => {
@@ -674,7 +727,8 @@ export default function OpticalPanic({
             <ArrowKeycap
               ref={leftKeyRef}
               direction="left"
-              onPress={moveLeft}
+              onPress={() => holdKey("left")}
+              onRelease={() => releaseKey("left")}
               ariaLabel="Move left"
               keyWidth={ARROW_KEYCAP_BODY_W}
               keyHeight={ARROW_KEYCAP_BODY_H}
@@ -683,7 +737,8 @@ export default function OpticalPanic({
             <ArrowKeycap
               ref={rightKeyRef}
               direction="right"
-              onPress={moveRight}
+              onPress={() => holdKey("right")}
+              onRelease={() => releaseKey("right")}
               ariaLabel="Move right"
               keyWidth={ARROW_KEYCAP_BODY_W}
               keyHeight={ARROW_KEYCAP_BODY_H}
@@ -696,7 +751,8 @@ export default function OpticalPanic({
             <ArrowKeycap
               ref={downKeyRef}
               direction="down"
-              onPress={speedUp}
+              onPress={() => holdKey("down")}
+              onRelease={() => releaseKey("down")}
               ariaLabel="Speed up"
               keyWidth={ARROW_KEYCAP_BODY_W}
               keyHeight={ARROW_KEYCAP_BODY_H}
@@ -817,10 +873,11 @@ export default function OpticalPanic({
 
       {flyScore !== null && (
         <ScoreFlyPopup
-          key={flyScore}
-          points={flyScore}
-          onScoreLand={() => handleScoreLand(flyScore)}
-          onComplete={() => handleScoreFlyComplete(flyScore)}
+          points={flyScore.points}
+          bonus={{ label: "SPEED BONUS", points: flyScore.bonus }}
+          onScoreLand={() => handleScoreLand(flyScore.points)}
+          onBonusLand={() => handleScoreLand(flyScore.bonus)}
+          onComplete={() => handleScoreFlyComplete(flyScore.points)}
         />
       )}
 

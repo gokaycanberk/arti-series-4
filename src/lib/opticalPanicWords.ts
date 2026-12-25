@@ -1,5 +1,8 @@
 /** Optical Panic — kelime + düşen harf varyasyonları */
 
+/** Harfin hızlandırılmadan yere inme süresi — tur süresi de budur (sn) */
+export const OPTICAL_PANIC_FALL_SECONDS = 10;
+
 export interface OpticalPanicRound {
   word: string;
   missingIndex: number;

@@ -76,6 +76,11 @@ function closedBracketPositions(boxW: number, boxH: number) {
     brTop: cy,
   };
 }
+/** + işareti ↔ kutu — açılış ve kapanış aynı hız ve ivmede */
+const BOX_MORPH_DURATION = 1;
+const BOX_MORPH_EASE = "power2.inOut";
+/** Kapalı + açılmadan önce bu kadar görünür */
+const BOX_OPEN_AT = 0.6;
 const DOT_DROP_START = -160;
 const DOT_DROP_DURATION = 2.4;
 /** Done tuşu — bırakma animasyonu + fade */
@@ -339,44 +344,44 @@ export default function GradientGuru({
       {
         top: openTL.top,
         left: openTL.left,
-        duration: 0.8,
-        ease: "power3.out",
+        duration: BOX_MORPH_DURATION,
+        ease: BOX_MORPH_EASE,
       },
-      0.6,
+      BOX_OPEN_AT,
     );
     tl.to(
       brEl,
       {
         top: openBR.top,
         left: openBR.left,
-        duration: 0.8,
-        ease: "power3.out",
+        duration: BOX_MORPH_DURATION,
+        ease: BOX_MORPH_EASE,
       },
-      0.6,
+      BOX_OPEN_AT,
     );
     tl.to(
       image,
-      { scaleX: 1, scaleY: 1, duration: 0.8, ease: "power3.out" },
-      0.6,
+      { scaleX: 1, scaleY: 1, duration: BOX_MORPH_DURATION, ease: BOX_MORPH_EASE },
+      BOX_OPEN_AT,
     );
     tl.to(
       border,
-      { scaleX: 1, scaleY: 1, duration: 0.8, ease: "power3.out" },
-      0.6,
+      { scaleX: 1, scaleY: 1, duration: BOX_MORPH_DURATION, ease: BOX_MORPH_EASE },
+      BOX_OPEN_AT,
     );
 
     if (d0) {
       tl.to(
         d0,
         { opacity: 1, y: 0, duration: DOT_DROP_DURATION, ease: "power1.out" },
-        1.4,
+        BOX_OPEN_AT + BOX_MORPH_DURATION,
       );
     }
     if (d1) {
       tl.to(
         d1,
         { opacity: 1, y: 0, duration: DOT_DROP_DURATION, ease: "power1.out" },
-        1.85,
+        BOX_OPEN_AT + BOX_MORPH_DURATION + 0.45,
       );
     }
 
@@ -420,15 +425,15 @@ export default function GradientGuru({
     if (d1) tl.to(d1, { opacity: 0, duration: 0.4 }, 0);
     if (revealSvg) tl.to(revealSvg, { opacity: 0, duration: 0.4 }, 0);
 
-    // Shrink image & border (yavaşlatıldı ~1sn)
+    // Shrink image & border
     tl.to(
       image,
-      { scaleX: 0, scaleY: 0, duration: 1.0, ease: "power2.inOut" },
+      { scaleX: 0, scaleY: 0, duration: BOX_MORPH_DURATION, ease: BOX_MORPH_EASE },
       0.35,
     );
     tl.to(
       border,
-      { scaleX: 0, scaleY: 0, duration: 1.0, ease: "power2.inOut" },
+      { scaleX: 0, scaleY: 0, duration: BOX_MORPH_DURATION, ease: BOX_MORPH_EASE },
       0.35,
     );
 
@@ -438,8 +443,8 @@ export default function GradientGuru({
       {
         top: closedBrackets.tlTop,
         left: closedBrackets.tlLeft,
-        duration: 1.0,
-        ease: "power2.inOut",
+        duration: BOX_MORPH_DURATION,
+        ease: BOX_MORPH_EASE,
       },
       0.35,
     );
@@ -448,8 +453,8 @@ export default function GradientGuru({
       {
         top: closedBrackets.brTop,
         left: closedBrackets.brLeft,
-        duration: 1.0,
-        ease: "power2.inOut",
+        duration: BOX_MORPH_DURATION,
+        ease: BOX_MORPH_EASE,
       },
       0.35,
     );

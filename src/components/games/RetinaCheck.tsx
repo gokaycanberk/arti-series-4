@@ -48,7 +48,7 @@ type Side = "left" | "right";
 
 const BASE_SIZE = 132;
 const SIZE_DIFF = 2;
-/** Reveal — iki şeklin tepe hizasını kıyaslayan çizgiler */
+/** Reveal — büyük şeklin tepesinden geçen kıyas çizgisi */
 const REVEAL_GUIDE_COLOR = "rgb(0, 255, 255)";
 const REVEAL_MEET_DURATION = 1.15;
 const REVEAL_ZOOM_DURATION = 1.65;
@@ -124,8 +124,7 @@ export default function RetinaCheck({
   const pairRef = useRef<HTMLDivElement>(null);
   const leftShapeRef = useRef<HTMLButtonElement>(null);
   const rightShapeRef = useRef<HTMLButtonElement>(null);
-  const leftGuideRef = useRef<HTMLSpanElement>(null);
-  const rightGuideRef = useRef<HTMLSpanElement>(null);
+  const guideRef = useRef<HTMLSpanElement>(null);
   const descBoxRef = useRef<HTMLDivElement>(null);
   const pickedRef = useRef(false);
   const revealPendingRef = useRef(false);
@@ -248,8 +247,7 @@ export default function RetinaCheck({
       const pair = pairRef.current;
       const left = leftShapeRef.current;
       const right = rightShapeRef.current;
-      const leftGuide = leftGuideRef.current;
-      const rightGuide = rightGuideRef.current;
+      const guide = guideRef.current;
       if (!board || !pair || !left || !right) return;
 
       const bw = board.clientWidth;
@@ -294,25 +292,13 @@ export default function RetinaCheck({
       const dimSnap = { width: 1, height: 1, x: 1, y: 1 };
 
       gsap.killTweensOf(
-        [left, right, pair, leftGuide, rightGuide].filter(Boolean),
+        [left, right, pair, guide].filter(Boolean),
       );
       gsap.set(pair, { transformOrigin: "50% 100%", scale: 1 });
       gsap.set([left, right], { transformOrigin: "50% 100%" });
-      if (leftGuide) {
-        gsap.set(leftGuide, {
-          opacity: 0,
-          left: 0,
-          top: leftMeetY,
-          width: guideWidthMeet,
-        });
-      }
-      if (rightGuide) {
-        gsap.set(rightGuide, {
-          opacity: 0,
-          left: 0,
-          top: rightMeetY,
-          width: guideWidthMeet,
-        });
+      // Büyük şekil çiftin en üstüne (y = 0) değer; küçük çizginin altında kalır
+      if (guide) {
+        gsap.set(guide, { opacity: 0, left: 0, top: 0, width: guideWidthMeet });
       }
 
       const tl = gsap.timeline({ onComplete: onDone });
@@ -392,51 +378,10 @@ export default function RetinaCheck({
         REVEAL_MEET_DURATION,
       );
 
-      if (leftGuide && rightGuide) {
+      if (guide) {
         tl.to(
-          leftGuide,
+          guide,
           {
-            left: 0,
-            top: leftMeetY,
-            width: guideWidthMeet,
-            opacity: 0,
-            duration: REVEAL_MEET_DURATION,
-            ease: "power3.inOut",
-            snap: dimSnap,
-          },
-          0,
-        );
-        tl.to(
-          rightGuide,
-          {
-            left: 0,
-            top: rightMeetY,
-            width: guideWidthMeet,
-            opacity: 0,
-            duration: REVEAL_MEET_DURATION,
-            ease: "power3.inOut",
-            snap: dimSnap,
-          },
-          0,
-        );
-        tl.to(
-          leftGuide,
-          {
-            left: 0,
-            top: scaledLeftY,
-            width: guideWidthZoom,
-            opacity: 1,
-            duration: REVEAL_ZOOM_DURATION,
-            ease: "power2.inOut",
-            snap: dimSnap,
-          },
-          REVEAL_MEET_DURATION,
-        );
-        tl.to(
-          rightGuide,
-          {
-            left: 0,
-            top: scaledRightY,
             width: guideWidthZoom,
             opacity: 1,
             duration: REVEAL_ZOOM_DURATION,
@@ -651,28 +596,16 @@ export default function RetinaCheck({
               aria-label={`Sağ ${shapeLabel} — 2 piksel daha büyük olanı seç`}
             />
             {gsapControlsSize && (
-              <>
-                <span
-                  ref={leftGuideRef}
-                  aria-hidden
-                  className="pointer-events-none absolute z-10"
-                  style={{
-                    height: 1,
-                    backgroundColor: REVEAL_GUIDE_COLOR,
-                    opacity: 0,
-                  }}
-                />
-                <span
-                  ref={rightGuideRef}
-                  aria-hidden
-                  className="pointer-events-none absolute z-10"
-                  style={{
-                    height: 1,
-                    backgroundColor: REVEAL_GUIDE_COLOR,
-                    opacity: 0,
-                  }}
-                />
-              </>
+              <span
+                ref={guideRef}
+                aria-hidden
+                className="pointer-events-none absolute z-10"
+                style={{
+                  height: 1,
+                  backgroundColor: REVEAL_GUIDE_COLOR,
+                  opacity: 0,
+                }}
+              />
             )}
           </div>
         )}

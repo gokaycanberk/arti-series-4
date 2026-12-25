@@ -11,7 +11,6 @@ interface ScoreFlyPopupProps {
   targetId?: string;
   label?: string | null;
   flyToScore?: boolean;
-  flyTargetLift?: number;
 }
 
 /** Ortak skor popup — konum viewport merkezi (ScoreSideReveal) */
@@ -22,7 +21,6 @@ export default function ScoreFlyPopup({
   targetId,
   label,
   flyToScore = true,
-  flyTargetLift = 100,
 }: ScoreFlyPopupProps) {
   if (!flyToScore) return null;
 
@@ -33,7 +31,6 @@ export default function ScoreFlyPopup({
       onComplete={onComplete}
       targetId={targetId}
       label={label}
-      flyTargetLift={flyTargetLift}
     />
   );
 }

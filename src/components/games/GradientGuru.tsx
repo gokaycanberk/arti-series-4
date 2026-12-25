@@ -793,7 +793,6 @@ export default function GradientGuru({
         <ScoreSideReveal
           key={`${gameKey}-${round}-${flyScore}`}
           points={flyScore}
-          flyTargetLift={100}
           onScoreLand={() => addRoundScore(pendingScore.current)}
           onComplete={() => {
             queueMicrotask(() => {

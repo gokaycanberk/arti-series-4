@@ -9,9 +9,15 @@ import {
   SCORE_STACK_COLORS,
   SCORE_STACK_LAYERS,
   SCORE_STACK_STEP,
-  SCORE_ORIGIN_Y_OFFSET,
-  getDefaultScoreOrigin,
 } from "./scoreUtils";
+import {
+  SCORE_FLIGHTS,
+  SCORE_FLIGHT_STEPS,
+  SCORE_FLIGHT_SNAPSHOT,
+  resolveScorePlacement,
+  sampleFlight,
+  type ScorePlacement,
+} from "./scoreFlight";
 
 interface Point {
   x: number;
@@ -20,154 +26,126 @@ interface Point {
 
 interface ScoreSideRevealProps {
   points: number;
-  anchorRef?: React.RefObject<HTMLElement | null>;
-  /** BezierBrain: sadece X anchor'dan, Y herkeste aynı */
-  anchorXOnly?: boolean;
-  origin?: Point | null;
-  onFlyStart?: () => void;
+  /** Figma: çoğu oyunda ortada, Bezier Brain'de harfin sağında */
+  placement?: ScorePlacement;
+  /** Sayılar skora ulaşırken — sahnedeki şekil artık çıkabilir */
+  onSceneExit?: () => void;
   onScoreLand?: () => void;
   onComplete?: () => void;
   targetId?: string;
   label?: string | null;
-  /** @deprecated — tek Figma animasyonu */
-  variant?: "default" | "gradient-guru";
-  flyTargetLift?: number;
 }
 
-/** GradientGuru skor origin hesabı */
-export const GURU_STACK_STEP = SCORE_STACK_STEP;
+/** Figma 1920 genişlikte 200px rakam; diğer tüm ölçüler buna oranlı */
+const FIGMA_FONT_PX = 200;
+/** Rakam boyuna oranla karakter genişliği (üst sınır) */
+const CHAR_WIDTH_EM = 0.6;
+const EDGE_GAP = 16;
+/** Figma: 200px rakama 80px etiket */
+const LABEL_RATIO = 0.4;
+/** Büyük rakamın yarı yüksekliği (font boyuna oranla) */
+const GLYPH_HALF_EM = 0.38;
 
-const FONT_SIZE = "clamp(140px, 16vw, 200px)";
-const LABEL_FONT = "clamp(22px, 3.2vw, 56px)";
-const LABEL_PAD_X = 8;
-const LABEL_PAD_Y = 6;
+/** Figma oranı; dar ekranda uzun puan (+1000) kenardan taşmayacak kadar küçülür */
+function scoreFontSize(charCount: number, ratio = 1) {
+  const fit = `calc((100vw - ${EDGE_GAP * 2}px) / ${(charCount * CHAR_WIDTH_EM).toFixed(2)})`;
+  return `calc(min(clamp(140px, 10.42vw, 200px), ${fit}) * ${ratio})`;
+}
+
+const LABEL_PAD = 10;
 const LAYER_STAGGER = 0.055;
 const LAYER_REVEAL = 0.36;
+/** Belirme boyunca yığının toplam yukarı süzülmesi — son katmanla birlikte biter */
 const DRIFT_UP_PX = 10;
 const PRE_FLY_HOLD = 0.7;
 
-/** Figma 20-1918 */
-const FLY_DURATION = 0.95;
-const FLY_LAYER_LAG = 0.052;
-const ARC_LIFT = 130;
+/** Uçuşta bir Figma karesi aralığının süresi; katmanlar da bu arayla kalkar */
+const FLY_STEP = 0.077;
 const LABEL_FADE = 0.28;
-
 const LABEL_ROTATION = -20;
-const LABEL_Y_RATIO = 0.55;
-
-function quadBezier(t: number, p0: number, p1: number, p2: number) {
-  const u = 1 - t;
-  return u * u * p0 + 2 * u * t * p1 + t * t * p2;
-}
-
-function readAnchorOrigin(anchor: HTMLElement): Point {
-  const r = anchor.getBoundingClientRect();
-  return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
-}
 
 function readScoreTarget(targetId: string): Point | null {
   const el = document.getElementById(targetId);
   if (!el) return null;
   const r = el.getBoundingClientRect();
-  return { x: r.left + r.width * 0.5, y: r.top + r.height * 0.35 };
-}
-
-/** Katman i: 0 = alt (ilk renk), 7 = üst — yukarı doğru yığılır */
-function layerStackY(baseY: number, index: number) {
-  return baseY - index * SCORE_STACK_STEP;
-}
-
-function stackVisualCenterY(stackY: number) {
-  return stackY - (SCORE_STACK_LAYERS - 1) * SCORE_STACK_STEP * LABEL_Y_RATIO;
-}
-
-function resolveRawOrigin(
-  fixedOrigin: Point | null | undefined,
-  anchor: HTMLElement | null,
-  anchorXOnly: boolean,
-): Point {
-  const fallback = getDefaultScoreOrigin();
-  if (fixedOrigin) return fixedOrigin;
-  if (!anchor) return fallback;
-  const anchorPt = readAnchorOrigin(anchor);
-  if (anchorXOnly) {
-    return { x: anchorPt.x, y: fallback.y };
-  }
-  return anchorPt;
+  return { x: r.left + r.width * 0.5, y: r.top + r.height * 0.5 };
 }
 
 function setCenter(el: HTMLElement, x: number, y: number) {
   gsap.set(el, { x, y, xPercent: -50, yPercent: -50 });
 }
 
-/** Uçuş sırası: 0 = en üst katman önce gider */
-function flyOrderForLayer(index: number) {
-  return SCORE_STACK_LAYERS - 1 - index;
-}
-
 /**
- * Figma: 20-1654 ilk renk → 20-1831 yukarı yansıma → 13-1553 etiket → 20-1918 scoreboard
+ * Figma: 20-1737 ilk renk → 20-1831 yukarı yığılma → 13-1553 etiket →
+ * 20-1918 / 23-5136 skora uçuş → 20-2114 sahne boşalır
  */
 export default function ScoreSideReveal({
   points,
-  anchorRef,
-  anchorXOnly = false,
-  origin: fixedOrigin,
-  onFlyStart,
+  placement = "center",
+  onSceneExit,
   onScoreLand,
   onComplete,
   targetId = "gs-score-digits",
   label: labelOverride,
-  flyTargetLift = 0,
 }: ScoreSideRevealProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const layerRefs = useRef<(HTMLSpanElement | null)[]>([]);
   const labelRef = useRef<HTMLDivElement>(null);
-  const onFlyStartRef = useRef(onFlyStart);
+  const onSceneExitRef = useRef(onSceneExit);
   const onScoreLandRef = useRef(onScoreLand);
   const onCompleteRef = useRef(onComplete);
   const label = labelOverride ?? getScoreLabel(points);
   const text = `+${points}`;
 
   useEffect(() => {
-    onFlyStartRef.current = onFlyStart;
+    onSceneExitRef.current = onSceneExit;
     onScoreLandRef.current = onScoreLand;
     onCompleteRef.current = onComplete;
-  }, [onFlyStart, onScoreLand, onComplete]);
+  }, [onSceneExit, onScoreLand, onComplete]);
 
   useLayoutEffect(() => {
     const root = rootRef.current;
     const labelEl = labelRef.current;
-    if (!root) return;
+    const firstLayer = layerRefs.current[0];
+    if (!root || !firstLayer) return;
 
-    const rawOrigin = resolveRawOrigin(
-      fixedOrigin,
-      anchorRef?.current ?? null,
-      anchorXOnly,
-    );
+    const flight = SCORE_FLIGHTS[resolveScorePlacement(placement)];
+    const unit = parseFloat(getComputedStyle(firstLayer).fontSize) / FIGMA_FONT_PX;
+    const halfWidth = firstLayer.offsetWidth / 2;
 
-    const startOrigin = {
-      x: rawOrigin.x,
-      y: rawOrigin.y + SCORE_ORIGIN_Y_OFFSET,
+    // Oyun alanı transform'luysa "fixed" ona göre konumlanır; farkı geri al
+    const frame = root.getBoundingClientRect();
+
+    /** Yığının oturduğu nokta (en alttaki katmanın merkezi) — ekrandan taşmaz */
+    const base = {
+      x:
+        Math.min(
+          window.innerWidth * flight.originX,
+          Math.max(window.innerWidth - halfWidth - EDGE_GAP, window.innerWidth / 2),
+        ) - frame.left,
+      y: window.innerHeight * flight.originY - frame.top,
     };
+    // Dar/kısa ekranda skor panelinin altına in — sayılar kutuların üstüne binmesin
+    const panel = document
+      .getElementById("gs-right-panel")
+      ?.getBoundingClientRect();
+    if (panel && base.x + frame.left + halfWidth > panel.left) {
+      const glyphHalf = GLYPH_HALF_EM * FIGMA_FONT_PX * unit;
+      const stackHeight = (SCORE_STACK_LAYERS - 1) * SCORE_STACK_STEP * unit;
+      const minY = panel.bottom + EDGE_GAP + glyphHalf + stackHeight;
+      const maxY = window.innerHeight - EDGE_GAP - glyphHalf;
+      base.y = Math.max(base.y, Math.min(minY, maxY) - frame.top);
+    }
+
+    /** Katman i: 0 = alt (ilk renk), 7 = üst */
+    const layerOffset = (i: number) => -i * SCORE_STACK_STEP * unit;
 
     const ctx = gsap.context(() => {
-      const stack = { x: startOrigin.x, y: startOrigin.y };
+      const stack = { y: base.y + DRIFT_UP_PX * unit };
 
-      const syncStack = () => {
-        layerRefs.current.forEach((layer, i) => {
-          if (!layer) return;
-          setCenter(layer, stack.x, layerStackY(stack.y, i));
-        });
-        if (labelEl) {
-          setCenter(labelEl, stack.x, stackVisualCenterY(stack.y));
-        }
-      };
-
-      // Tüm katmanlar aynı noktada başlar — ilk renk
       layerRefs.current.forEach((layer, i) => {
         if (!layer) return;
-        setCenter(layer, stack.x, stack.y);
+        setCenter(layer, base.x, stack.y);
         gsap.set(layer, {
           opacity: 0,
           scale: 1,
@@ -177,12 +155,14 @@ export default function ScoreSideReveal({
         });
       });
 
-      const labelImpact = label
-        ? getLabelImpact(label as ScoreLabel)
-        : null;
+      const labelImpact = label ? getLabelImpact(label as ScoreLabel) : null;
 
       if (labelEl) {
-        setCenter(labelEl, stack.x, stackVisualCenterY(stack.y));
+        setCenter(
+          labelEl,
+          base.x + flight.label.x * unit,
+          base.y + flight.label.y * unit,
+        );
         gsap.set(labelEl, {
           opacity: 0,
           scale: labelImpact?.startScale ?? 0,
@@ -194,15 +174,25 @@ export default function ScoreSideReveal({
       const revealDuration =
         LAYER_REVEAL + (SCORE_STACK_LAYERS - 1) * LAYER_STAGGER;
 
+      // Microtask: sahnenin çıkış animasyonu bu gsap context'ine yazılmasın,
+      // yoksa sayılar kalkınca ctx.revert() onu da yarıda keser
+      const startSceneExit = () =>
+        queueMicrotask(() => onSceneExitRef.current?.());
+
       const tl = gsap.timeline({
         onComplete: () => onCompleteRef.current?.(),
       });
 
-      // 20-1654 → 20-1831: ilk renk, sonra yukarı yansıma (aynı boyut)
+      /** Katmanların yerine oturma oranı (0–1) */
+      const rise: Record<number, number> = {};
+      layerRefs.current.forEach((_, i) => {
+        rise[i] = 0;
+      });
+
+      // İlk renk belirir, diğerleri ondan yukarı kayarak yığılır
       layerRefs.current.forEach((layer, i) => {
         if (!layer) return;
         const at = i * LAYER_STAGGER;
-        const finalY = layerStackY(stack.y, i);
 
         if (i === 0) {
           tl.to(
@@ -211,38 +201,35 @@ export default function ScoreSideReveal({
             at,
           );
         } else {
-          const rise = { y: stack.y };
           tl.set(layer, { opacity: 1 }, at);
           tl.to(
             rise,
-            {
-              y: finalY,
-              duration: LAYER_REVEAL,
-              ease: "power2.out",
-              onUpdate: () => setCenter(layer, stack.x, rise.y),
-            },
+            { [i]: 1, duration: LAYER_REVEAL, ease: "power2.out" },
             at,
           );
         }
       });
 
-      // Hafif yukarı süzülme — stack tamamlandıktan sonra
+      // Hafif yukarı süzülme — belirmeyle aynı anda, sonda ayrı bir zıplama yok
       tl.to(
         stack,
         {
-          y: startOrigin.y - DRIFT_UP_PX,
-          duration: 0.32,
-          ease: "power1.out",
-          onUpdate: syncStack,
+          y: base.y,
+          duration: revealDuration,
+          ease: "sine.out",
+          onUpdate: () => {
+            layerRefs.current.forEach((layer, i) => {
+              if (!layer) return;
+              setCenter(layer, base.x, stack.y + layerOffset(i) * (rise[i] ?? 0));
+            });
+          },
         },
-        revealDuration,
+        0,
       );
 
       const labelAt = revealDuration + 0.38;
 
       if (label && labelEl && labelImpact) {
-        tl.add(() => onFlyStartRef.current?.(), labelAt);
-
         tl.to(
           labelEl,
           {
@@ -268,101 +255,78 @@ export default function ScoreSideReveal({
         const labelPopDone = labelAt + labelImpact.slam + labelImpact.settle;
         tl.add(() => onScoreLandRef.current?.(), labelPopDone);
       } else {
-        tl.add(() => {
-          onFlyStartRef.current?.();
-          onScoreLandRef.current?.();
-        }, labelAt);
+        tl.add(() => onScoreLandRef.current?.(), labelAt);
       }
 
       tl.to({}, { duration: PRE_FLY_HOLD });
 
       const flyAt = tl.duration();
-      const flyTarget = readScoreTarget(targetId);
+      const scoreBox = readScoreTarget(targetId);
 
-      if (!flyTarget) {
-        layerRefs.current.forEach((layer) => {
-          if (!layer) return;
-          tl.to(
-            layer,
-            { opacity: 0, scale: 0.5, duration: 0.35, ease: "power2.in" },
-            flyAt,
-          );
-        });
-        if (labelEl) {
-          tl.to(
-            labelEl,
-            { opacity: 0, scale: 0.5, duration: LABEL_FADE, ease: "power2.in" },
-            flyAt,
-          );
-        }
+      if (!scoreBox) {
+        tl.add(startSceneExit, flyAt);
+        tl.to(
+          [...layerRefs.current, labelEl].filter((el) => el !== null),
+          { opacity: 0, scale: 0.5, duration: 0.35, ease: "power2.in" },
+          flyAt,
+        );
         return;
       }
 
-      const target = {
-        x: flyTarget.x,
-        y: flyTarget.y - flyTargetLift,
-      };
+      const target = { x: scoreBox.x - frame.left, y: scoreBox.y - frame.top };
 
-      const stackCenterY =
-        stack.y - ((SCORE_STACK_LAYERS - 1) * SCORE_STACK_STEP) / 2;
-      const ctrlX =
-        stack.x + (target.x - stack.x) * 0.45 + Math.min(60, Math.abs(target.x - stack.x) * 0.06);
-      const ctrlY = stackCenterY + (target.y - stackCenterY) * 0.12 - ARC_LIFT;
+      /** Öndeki sayı skor kutusuna vardığı an = Figma'daki uçuş karesi */
+      const snapshotDuration = SCORE_FLIGHT_SNAPSHOT * FLY_STEP;
 
       if (labelEl) {
         tl.to(
           labelEl,
           {
-            opacity: 0,
-            scale: 0.55,
-            duration: LABEL_FADE,
-            ease: "power3.in",
+            x: base.x + flight.labelFly.x * unit,
+            y: base.y + flight.labelFly.y * unit,
+            scale: 0.5,
+            duration: snapshotDuration,
+            ease: "power1.inOut",
           },
           flyAt,
         );
+        tl.to(
+          labelEl,
+          { opacity: 0, scale: 0.3, duration: LABEL_FADE, ease: "power2.in" },
+          flyAt + snapshotDuration,
+        );
       }
 
-      // 20-1918: üstten alta tren — aynı kavis, kademeli kalkış
+      tl.add(startSceneExit, flyAt + snapshotDuration);
+
+      // Üstteki (kırmızı) önde; hepsi aynı yolu eşit arayla izler
       layerRefs.current.forEach((layer, i) => {
         if (!layer) return;
-
-        const flyOrder = flyOrderForLayer(i);
-        const delay = flyOrder * FLY_LAYER_LAG;
-        const duration = FLY_DURATION - flyOrder * 0.02;
-        const startX = stack.x;
-        const startY = layerStackY(stack.y, i);
-        const endScale = 0.05 + flyOrder * 0.009;
-        const endRotation = 62 - flyOrder * 7;
-        const proxy = { t: 0 };
+        const proxy = { u: 0 };
 
         tl.to(
           proxy,
           {
-            t: 1,
-            duration,
-            delay,
-            ease: "power1.in",
+            u: SCORE_FLIGHT_STEPS,
+            duration: SCORE_FLIGHT_STEPS * FLY_STEP,
+            ease: "none",
             onUpdate: () => {
-              const t = proxy.t;
-              const x = quadBezier(t, startX, ctrlX, target.x);
-              const y = quadBezier(t, startY, ctrlY, target.y);
-              const scale = gsap.utils.interpolate(1, endScale, t);
-              const rotation = gsap.utils.interpolate(0, endRotation, t);
-              const opacity =
-                t < 0.65 ? 1 : gsap.utils.interpolate(1, 0, (t - 0.65) / 0.35);
-
+              const pose = sampleFlight(flight, i, proxy.u);
               gsap.set(layer, {
-                x,
-                y,
+                x: base.x + pose.x * (target.x - base.x),
+                y:
+                  base.y +
+                  pose.y * (target.y - base.y) +
+                  layerOffset(i) * pose.stackOffset,
                 xPercent: -50,
                 yPercent: -50,
-                scale,
-                rotation,
-                opacity,
+                scale: pose.scale,
+                rotation: pose.rotation,
+                opacity: pose.opacity,
               });
             },
           },
-          flyAt,
+          flyAt + (SCORE_STACK_LAYERS - 1 - i) * FLY_STEP,
         );
       });
     }, root);
@@ -370,7 +334,7 @@ export default function ScoreSideReveal({
     return () => {
       ctx.revert();
     };
-  }, [anchorRef, anchorXOnly, fixedOrigin, points, label, targetId, flyTargetLift]);
+  }, [placement, points, label, targetId]);
 
   return (
     <div
@@ -387,7 +351,7 @@ export default function ScoreSideReveal({
           style={{
             fontFamily: "var(--font-planc), serif",
             fontWeight: 500,
-            fontSize: FONT_SIZE,
+            fontSize: scoreFontSize(text.length),
             lineHeight: 1,
             WebkitTextStroke: "1.5px #1A1A1A",
             color,
@@ -407,10 +371,10 @@ export default function ScoreSideReveal({
           style={{
             fontFamily: "var(--font-planc), serif",
             fontWeight: 600,
-            fontSize: LABEL_FONT,
-            lineHeight: 1,
+            fontSize: scoreFontSize(text.length, LABEL_RATIO),
+            lineHeight: 0.7,
             color: "#1A1A1A",
-            padding: `${LABEL_PAD_Y}px ${LABEL_PAD_X}px`,
+            padding: LABEL_PAD,
             zIndex: SCORE_STACK_LAYERS + 2,
           }}
         >

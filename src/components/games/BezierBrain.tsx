@@ -501,7 +501,6 @@ export default function BezierBrain({
   const pathRef = useRef<SVGPathElement>(null);
   const letterRef = useRef<SVGGElement>(null);
   const letterWrapRef = useRef<HTMLDivElement>(null);
-  const scoreAnchorRef = useRef<HTMLDivElement>(null);
   const doneWrapRef = useRef<HTMLDivElement>(null);
   const doneExitTweenRef = useRef<gsap.core.Tween | null>(null);
   const finishTimelineRef = useRef<gsap.core.Timeline | null>(null);
@@ -986,18 +985,6 @@ export default function BezierBrain({
               overflow: "visible",
             }}
           >
-            <div
-              ref={scoreAnchorRef}
-              className="pointer-events-none absolute"
-              style={{
-                left: "100%",
-                top: "42%",
-                width: 1,
-                height: 1,
-                marginLeft: 108,
-                transform: "translateY(-50%)",
-              }}
-            />
 
             <svg
               ref={svgRef}
@@ -1109,10 +1096,8 @@ export default function BezierBrain({
           <ScoreSideReveal
             key={flyScore}
             points={flyScore}
-            anchorRef={scoreAnchorRef}
-            anchorXOnly
-            flyTargetLift={100}
-            onFlyStart={runLetterExit}
+            placement="right"
+            onSceneExit={runLetterExit}
             onScoreLand={() => handleScoreLand(flyScore)}
             onComplete={handleScoreFlyComplete}
           />

@@ -649,7 +649,6 @@ export default function UntitledProject({
         <ScoreSideReveal
           key={`${gameKey}-${round}-${flyScore}`}
           points={flyScore}
-          flyTargetLift={100}
           onScoreLand={handleScoreLand}
           onComplete={handleScoreFlyComplete}
         />

@@ -18,6 +18,7 @@ import {
 } from "@/lib/marathon";
 import { getMarathonDevConfig } from "@/lib/marathonDev";
 import { OPTICAL_PANIC_FALL_SECONDS } from "@/lib/opticalPanicWords";
+import { UNTITLED_SECONDS } from "@/lib/untitledProject";
 import { TEST_MODE } from "@/lib/testMode";
 import { pickGradientGuruSession } from "@/lib/gradientGuruVariations";
 import { useGameStore } from "@/stores/gameStore";
@@ -50,7 +51,7 @@ type MarathonEntry = {
   }>;
 };
 
-/** Maraton sırası — avatar seçimi sonrası 4 oyun ×3, Untitled ×1 (30 sn). */
+/** Maraton sırası — avatar seçimi sonrası 4 oyun ×3, Untitled ×1. */
 const MARATHON_GAMES: MarathonEntry[] = [
   {
     resetKey: "optical-panic",
@@ -79,7 +80,7 @@ const MARATHON_GAMES: MarathonEntry[] = [
   {
     resetKey: "untitled-project",
     name: "UNTITLED-1",
-    duration: 30,
+    duration: UNTITLED_SECONDS,
     Component: UntitledProject,
   },
 ];

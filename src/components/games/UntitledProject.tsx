@@ -58,10 +58,17 @@ type ProjectFile = {
   layout: TabLayout;
 };
 
-type ActiveModal = { fileId: number; fileName: string };
+type ActiveModal = {
+  fileId: number;
+  fileName: string;
+  /** "Don't Save" seçildi — kutu titreyerek gidiyor */
+  rejecting?: boolean;
+};
 type Phase = "intro" | "playing";
 
 const TOTAL_FILES = 22;
+/** globals.css → untitled-dialog-reject süresi */
+const REJECT_SHAKE_MS = 480;
 const PREVIEW_DEPTHS = [8, 16, 32] as const;
 const DESC_BODY =
   "Save as many files as possible before your computer crashes and humbles your creative confidence.";
@@ -540,7 +547,7 @@ export default function UntitledProject({
         saveBtnRef.current?.click();
       } else if (e.key === "Escape") {
         e.preventDefault();
-        setActiveModal(null);
+        if (!activeModal.rejecting) setActiveModal(null);
       }
     };
     window.addEventListener("keydown", onKey);
@@ -555,10 +562,17 @@ export default function UntitledProject({
   }, [activeModal, removeFileAfterFade]);
 
   const handleModalDontSave = useCallback(() => {
-    if (!activeModal) return;
+    setActiveModal((prev) => (prev ? { ...prev, rejecting: true } : prev));
+  }, []);
+
+  useEffect(() => {
+    if (!activeModal?.rejecting) return;
     const id = activeModal.fileId;
-    setActiveModal(null);
-    removeFileAfterFade(id, false);
+    const t = window.setTimeout(() => {
+      setActiveModal(null);
+      removeFileAfterFade(id, false);
+    }, REJECT_SHAKE_MS);
+    return () => window.clearTimeout(t);
   }, [activeModal, removeFileAfterFade]);
 
   const handleModalCancel = useCallback(() => {
@@ -625,6 +639,7 @@ export default function UntitledProject({
           <UntitledSaveDialog
             fileName={activeModal.fileName}
             saveBtnRef={saveBtnRef}
+            rejecting={activeModal.rejecting ?? false}
             onSave={handleModalSave}
             onDontSave={handleModalDontSave}
             onCancel={handleModalCancel}

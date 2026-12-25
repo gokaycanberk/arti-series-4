@@ -6,6 +6,8 @@ import type { RefObject } from "react";
 type UntitledSaveDialogProps = {
   fileName: string;
   saveBtnRef: RefObject<HTMLButtonElement | null>;
+  /** "Don't Save" sonrası — kutu titreyip kaybolur */
+  rejecting: boolean;
   onSave: () => void;
   onDontSave: () => void;
   onCancel: () => void;
@@ -17,6 +19,7 @@ const dialogBtnClass =
 export function UntitledSaveDialog({
   fileName,
   saveBtnRef,
+  rejecting,
   onSave,
   onDontSave,
   onCancel,
@@ -28,7 +31,7 @@ export function UntitledSaveDialog({
       role="presentation"
     >
       <div
-        className="untitled-dialog-pop pointer-events-auto w-full max-w-[520px] border border-black bg-[#e5e5e5] px-4 py-5 sm:px-6 sm:py-6"
+        className={`${rejecting ? "untitled-dialog-reject pointer-events-none" : "untitled-dialog-pop pointer-events-auto"} w-full max-w-[520px] border border-black bg-[#e5e5e5] px-4 py-5 sm:px-6 sm:py-6`}
         role="dialog"
         aria-modal="true"
         aria-labelledby="untitled-save-dialog-desc"
@@ -69,6 +72,7 @@ export function UntitledSaveDialog({
               <button
                 type="button"
                 onClick={onDontSave}
+                disabled={rejecting}
                 className={dialogBtnClass}
                 style={{ backgroundColor: "#e5e5e5" }}
               >
@@ -77,6 +81,7 @@ export function UntitledSaveDialog({
               <button
                 type="button"
                 onClick={onCancel}
+                disabled={rejecting}
                 className={dialogBtnClass}
                 style={{ backgroundColor: "#e5e5e5" }}
               >
@@ -86,6 +91,7 @@ export function UntitledSaveDialog({
                 ref={saveBtnRef}
                 type="button"
                 onClick={onSave}
+                disabled={rejecting}
                 className={dialogBtnClass}
                 style={{ backgroundColor: "#949494" }}
               >

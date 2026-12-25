@@ -1,4 +1,5 @@
 import { OPTICAL_PANIC_FALL_SECONDS } from "@/lib/opticalPanicWords";
+import { UNTITLED_SECONDS } from "@/lib/untitledProject";
 import type { Game } from "@/types";
 
 /** Obje bağlamına `Game` türünü bağlayarak `category/difficulty` genişlemesini engelle. */
@@ -127,7 +128,7 @@ export const GAMES = [
     category: "structure",
     description:
       "Save as many files as possible before your computer crashes and humbles your creative confidence.",
-    duration: 30,
+    duration: UNTITLED_SECONDS,
     difficulty: "easy",
     order: 13,
   }),

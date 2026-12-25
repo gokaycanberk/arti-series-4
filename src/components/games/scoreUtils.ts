@@ -1,3 +1,5 @@
+import { UNTITLED_SAVES_FOR_MAX } from "@/lib/untitledProject";
+
 const MAX_DISTANCE = 150;
 
 export function scoreFromDistance(distance: number): number {
@@ -153,7 +155,7 @@ export function getLabelImpact(label: ScoreLabel): LabelImpact {
   }
 }
 
-/** Untitled Project: kaydedilen sekme sayısı → 0–1000 puan (~20 kayıt = max, 30 sn) */
+/** Untitled Project: kaydedilen sekme sayısı → 0–1000 puan */
 export function scoreFromUntitledSaves(saved: number): number {
-  return Math.min(saved * 50, 1000);
+  return Math.min(Math.round((saved / UNTITLED_SAVES_FOR_MAX) * 1000), 1000);
 }

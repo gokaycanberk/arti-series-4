@@ -710,8 +710,8 @@ export default function OpticalPanic({
           gameId="optical-panic"
           style={{ position: "relative", top: "auto", left: "auto" }}
         >
-          Use the arrow keys to guide the falling letter into the right spot then
-          press done and let&apos;s see how type nerd you really are.
+          Use the arrow keys to guide the falling letter into the right spot and
+          let&apos;s see how type nerd you really are.
         </GameDescBox>
 
         <div

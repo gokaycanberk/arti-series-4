@@ -60,6 +60,8 @@ interface GameShellProps {
   /** Önceki oyunlardan biriken toplam skor */
   initialScore?: number;
   onScoreAdd?: (points: number) => void;
+  /** Sonuç ekranı — oyun ve sayaç bulanık arka planda da görünmesin */
+  gameHidden?: boolean;
   children?: (state: GameShellChildState) => React.ReactElement;
 }
 
@@ -73,6 +75,7 @@ export function GameShell({
   initialRound = 1,
   initialScore = 0,
   onScoreAdd,
+  gameHidden = false,
   children,
 }: GameShellProps) {
   const nickname = useGameStore((state) => state.nickname);
@@ -228,6 +231,13 @@ export function GameShell({
   };
 
   const panelWidth = SHELL_SCORE_PANEL_WIDTH;
+  const gameFade: React.CSSProperties = {
+    opacity: gameHidden ? 0 : 1,
+    visibility: gameHidden ? "hidden" : "visible",
+    transition: gameHidden
+      ? "opacity 0.45s ease, visibility 0s linear 0.45s"
+      : undefined,
+  };
   const scoreDigits = MARATHON_SCORE_DIGIT_COUNT;
   const rowHeight = SHELL_SCORE_PANEL_ROW_HEIGHT;
   const scoreFontSize = SHELL_SCORE_FONT_SIZE;
@@ -386,6 +396,7 @@ export function GameShell({
               color: "#1A1A1A",
               border: SHELL_STROKE,
               boxSizing: "border-box",
+              ...gameFade,
             }}
           >
             {formatTime(timeLeft)}
@@ -393,7 +404,10 @@ export function GameShell({
         </div>
 
         {children ? (
-          <div className="absolute inset-0" style={{ zIndex: SHELL_GAME_Z }}>
+          <div
+            className="absolute inset-0"
+            style={{ zIndex: SHELL_GAME_Z, ...gameFade }}
+          >
             {children({
               score,
               round,

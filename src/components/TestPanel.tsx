@@ -21,10 +21,17 @@ interface TestPanelProps {
   current: { gameIndex: number; attemptIndex: number } | null;
   onJump: (gameIndex: number, attemptIndex: number) => void;
   onSkipRound: () => void;
-  onResults: () => void;
+  onResults: (score?: number) => void;
 }
 
 const SAMPLE_SCORES = [1000, 820, 550, 400, 200, 0];
+/** Sonuç tablosunda denenecek yerler */
+const SAMPLE_RESULTS = [
+  { label: "1.", score: 12800 },
+  { label: "5.", score: 6900 },
+  { label: "10.", score: 1300 },
+  { label: "Dışı", score: 900 },
+];
 
 const BUTTON =
   "cursor-pointer border border-[#1A1A1A] px-2 py-1 disabled:cursor-default disabled:opacity-35 enabled:hover:bg-[#1A1A1A] enabled:hover:text-white";
@@ -108,9 +115,21 @@ export function TestPanel({
                   })}
                 </div>
               ))}
-              <button type="button" className={BUTTON} onClick={onResults}>
+              <button type="button" className={BUTTON} onClick={() => onResults()}>
                 Sonuç ekranı
               </button>
+              <div className="flex gap-1">
+                {SAMPLE_RESULTS.map(({ label, score }) => (
+                  <button
+                    key={label}
+                    type="button"
+                    className={`${BUTTON} flex-1`}
+                    onClick={() => onResults(score)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
             </div>
 
             <div className="flex gap-1">

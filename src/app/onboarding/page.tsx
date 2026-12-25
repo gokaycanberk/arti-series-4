@@ -207,10 +207,11 @@ export default function OnboardingPage() {
     setPhase("game");
   }, []);
 
-  const jumpToResults = useCallback(() => {
-    if (marathonScoreRef.current === 0) {
-      marathonScoreRef.current = MARATHON_DEV.mockScore;
-      setMarathonScore(MARATHON_DEV.mockScore);
+  const jumpToResults = useCallback((testScore?: number) => {
+    if (testScore !== undefined || marathonScoreRef.current === 0) {
+      const next = testScore ?? MARATHON_DEV.mockScore;
+      marathonScoreRef.current = next;
+      setMarathonScore(next);
     }
     setGameIndex(MARATHON_GAMES.length - 1);
     setAttemptIndex(0);
@@ -239,7 +240,7 @@ export default function OnboardingPage() {
       const id = params.get("game");
       const index = TEST_GAMES.findIndex((game) => game.id === id);
       if (id === "results") {
-        queueMicrotask(jumpToResults);
+        queueMicrotask(() => jumpToResults());
         return;
       }
       if (index >= 0) {
@@ -322,6 +323,7 @@ export default function OnboardingPage() {
           marathonStep={completedRounds}
           initialScore={marathonScore}
           onScoreAdd={handleScoreAdd}
+          gameHidden={phase === "results"}
         >
           {({
             isPlaying,

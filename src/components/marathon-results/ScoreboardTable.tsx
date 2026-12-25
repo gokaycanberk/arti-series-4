@@ -1,92 +1,160 @@
 "use client";
 
+import type { CSSProperties } from "react";
 import type { LeaderboardEntry } from "@/lib/mockLeaderboard";
-import {
-  PLAYER_CARD_W,
-  SCOREBOARD_ROW_H,
-} from "@/components/marathon-results/constants";
+import { PLAYER_CARD_W } from "@/components/marathon-results/constants";
+
+export interface ScoreboardPlayer {
+  hex: string;
+  score: number;
+  avatarSrc: string;
+}
 
 interface ScoreboardTableProps {
   entries: LeaderboardEntry[];
-  className?: string;
+  /** İlk 10'a girdiyse — tablonun hemen altında bekler, sırasına tırmanır */
+  player?: ScoreboardPlayer | null;
 }
+
+/** Satır yüksekliği (alt çizgi dahil) */
+export const BOARD_ROW_H = 43;
+const HEADER_H = 56;
+const RANK_W = 149;
+const AVATAR_W = 150;
+const HEX_W = 149;
+const DEFAULT_FACE = "/Avatar_Set/face/face.png";
+
+const textStyle = {
+  fontFamily: "var(--font-planc), serif",
+  color: "#1A1A1A",
+  fontSize: 20,
+} as const;
+
+const cellClass = "flex shrink-0 items-center border-[#1A1A1A]";
 
 function formatHex(hex: string): string {
   const normalized = hex.startsWith("#") ? hex : `#${hex}`;
   return normalized.toUpperCase();
 }
 
-function formatScore(score: number): string {
-  return String(score);
+function EntryCells({
+  accent,
+  avatarSrc,
+  hex,
+  score,
+}: {
+  accent: string;
+  avatarSrc: string;
+  hex: string;
+  score: number;
+}) {
+  return (
+    <>
+      <div
+        className={`${cellClass} justify-center border-r`}
+        style={{ width: AVATAR_W, backgroundColor: accent }}
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={avatarSrc}
+          alt=""
+          className="rounded-full border border-[#1A1A1A] bg-[#E5E5E5] object-cover"
+          style={{ width: 42, height: 42 }}
+        />
+      </div>
+      <div
+        className={`${cellClass} border-r`}
+        style={{ ...textStyle, width: HEX_W, paddingLeft: 11.5, fontWeight: 450 }}
+      >
+        <span className="whitespace-nowrap">
+          <span style={{ fontWeight: 800 }}>HEX</span>
+          {formatHex(hex)}
+        </span>
+      </div>
+      <div
+        className={`${cellClass} flex-1 justify-center font-extrabold tabular-nums`}
+        style={{ ...textStyle, letterSpacing: "0.14em" }}
+      >
+        {score}
+      </div>
+    </>
+  );
 }
 
-const cellStyle = {
-  fontFamily: "var(--font-planc), serif",
-  color: "#1A1A1A",
-} as const;
+function slotStyle(slot: number): CSSProperties {
+  return { top: slot * BOARD_ROW_H, height: BOARD_ROW_H };
+}
 
-/** Figma: 67 | 89 | 304 | 138 = 598px — border-collapse ile taşma yok */
-export function ScoreboardTable({ entries, className = "" }: ScoreboardTableProps) {
+/**
+ * Sıra numaraları sabit; oyuncu bilgileri ayrı katmanda — satırlar sıralama
+ * panelindeki gibi birbirinin yerine kayabilsin.
+ */
+export function ScoreboardTable({ entries, player }: ScoreboardTableProps) {
+  const rowClass =
+    "absolute right-0 flex border-b border-[#1A1A1A] bg-[#E5E5E5]";
+
   return (
-    <table
-      className={`border-collapse border border-[#1A1A1A] bg-[#E5E5E5] ${className}`}
-      style={{ width: PLAYER_CARD_W, tableLayout: "fixed" }}
+    <div
+      className="box-border border border-[#1A1A1A] bg-[#E5E5E5]"
+      style={{ width: PLAYER_CARD_W }}
     >
-      <thead>
-        <tr>
-          <th
-            colSpan={4}
-            className="border-b border-[#1A1A1A] bg-[#E5E5E5] text-center font-extrabold"
-            style={{ ...cellStyle, height: 56, fontSize: 20 }}
+      <div
+        className="box-border flex items-center justify-center border-b border-[#1A1A1A] font-extrabold"
+        style={{ ...textStyle, height: HEADER_H }}
+      >
+        SCOREBOARD
+      </div>
+
+      {/* Son satırın alt çizgisi yerine kutunun kendi kenarı görünür */}
+      <div
+        className="relative overflow-hidden"
+        style={{ height: entries.length * BOARD_ROW_H - 1 }}
+      >
+        {entries.map((entry, slot) => (
+          <div
+            key={entry.rank}
+            className="absolute left-0 flex items-center justify-center border-b border-r border-[#1A1A1A] font-extrabold"
+            style={{ ...textStyle, ...slotStyle(slot), width: RANK_W }}
           >
-            SCOREBOARD
-          </th>
-        </tr>
-      </thead>
-      <tbody>
-        {entries.map((entry) => (
-          <tr key={entry.rank} style={{ height: SCOREBOARD_ROW_H }}>
-            <td
-              className="border-b border-r border-[#1A1A1A] bg-[#E5E5E5] text-center font-extrabold"
-              style={{ ...cellStyle, width: 67, fontSize: 20 }}
-            >
-              {entry.rank}⚑
-            </td>
-            <td
-              className="border-b border-r border-[#1A1A1A] text-center"
-              style={{ width: 89, backgroundColor: entry.accent }}
-            >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src="/Avatar_Set/face/face.png"
-                alt=""
-                className="mx-auto rounded-full border border-[#1A1A1A] bg-[#E5E5E5] object-cover"
-                style={{ width: 42, height: 42 }}
-              />
-            </td>
-            <td
-              className="border-b border-r border-[#1A1A1A] bg-[#E5E5E5] pl-3"
-              style={{ ...cellStyle, width: 304, fontSize: 20, fontWeight: 450 }}
-            >
-              <span className="truncate">
-                <span style={{ fontWeight: 800 }}>HEX</span>
-                {formatHex(entry.hex)}
-              </span>
-            </td>
-            <td
-              className="border-b border-[#1A1A1A] bg-[#E5E5E5] text-center font-extrabold tabular-nums"
-              style={{
-                ...cellStyle,
-                width: 138,
-                fontSize: 20,
-                letterSpacing: "0.14em",
-              }}
-            >
-              {formatScore(entry.score)}
-            </td>
-          </tr>
+            {entry.rank}⚑
+          </div>
         ))}
-      </tbody>
-    </table>
+
+        {entries.map((entry, slot) => (
+          <div
+            key={entry.rank}
+            data-board-row
+            className={rowClass}
+            style={{ ...slotStyle(slot), left: RANK_W }}
+          >
+            <EntryCells
+              accent={entry.accent}
+              avatarSrc={DEFAULT_FACE}
+              hex={entry.hex}
+              score={entry.score}
+            />
+          </div>
+        ))}
+
+        {player ? (
+          <div
+            data-board-player
+            className={`${rowClass} z-[1]`}
+            style={{
+              ...slotStyle(entries.length),
+              left: RANK_W,
+              boxShadow: "0 -1px 0 #1A1A1A",
+            }}
+          >
+            <EntryCells
+              accent={formatHex(player.hex)}
+              avatarSrc={player.avatarSrc}
+              hex={player.hex}
+              score={player.score}
+            />
+          </div>
+        ) : null}
+      </div>
+    </div>
   );
 }

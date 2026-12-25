@@ -31,10 +31,17 @@ import {
   restoreHudPanelElements,
 } from "@/components/marathon-results/hudPanelIntro";
 import { PlayerScoreCard } from "@/components/marathon-results/PlayerScoreCard";
-import { ScoreboardTable } from "@/components/marathon-results/ScoreboardTable";
+import {
+  BOARD_ROW_H,
+  ScoreboardTable,
+} from "@/components/marathon-results/ScoreboardTable";
 import { getScoreRingImage } from "@/lib/scoreRing";
-import { buildLeaderboard } from "@/lib/mockLeaderboard";
+import { buildLeaderboard, findLeaderboardSlot } from "@/lib/mockLeaderboard";
 import { useGameStore } from "@/stores/gameStore";
+
+/** Oyuncu satırının tırmanışı — her sırada kısa bir kapışma */
+const CLIMB_STEP_DURATION = 0.34;
+const CLIMB_STEP_PAUSE = 0.1;
 
 interface MarathonResultsProps {
   score: number;
@@ -55,6 +62,8 @@ export function MarathonResults({
 
   const ringSrc = useMemo(() => getScoreRingImage(score), [score]);
   const leaderboard = useMemo(() => buildLeaderboard(), []);
+  const avatarFaceSrc = useGameStore((s) => s.avatarFaceSrc);
+  const playerSlot = findLeaderboardSlot(leaderboard, score);
 
   const [designScale, setDesignScale] = useState(1);
 
@@ -64,6 +73,7 @@ export function MarathonResults({
   const stageRef = useRef<HTMLDivElement>(null);
   const boardClipRef = useRef<HTMLDivElement>(null);
   const boardInnerRef = useRef<HTMLDivElement>(null);
+  const boardEdgeRef = useRef<HTMLDivElement>(null);
   const badgeWrapRef = useRef<HTMLDivElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
   const cardRootRef = useRef<HTMLDivElement>(null);
@@ -92,6 +102,7 @@ export function MarathonResults({
     const stage = stageRef.current;
     const boardClip = boardClipRef.current;
     const boardInner = boardInnerRef.current;
+    const boardEdge = boardEdgeRef.current;
     const badge = badgeWrapRef.current;
     const card = cardRef.current;
     const cardRoot = cardRootRef.current;
@@ -108,6 +119,7 @@ export function MarathonResults({
       !stage ||
       !boardClip ||
       !boardInner ||
+      !boardEdge ||
       !badge ||
       !card ||
       !cardRoot ||
@@ -138,6 +150,26 @@ export function MarathonResults({
     };
 
     const boardFullH = boardInner.offsetHeight;
+    const boardRows = gsap.utils.toArray<HTMLElement>(
+      boardInner.querySelectorAll("[data-board-row]"),
+    );
+    const playerRow = boardInner.querySelector<HTMLElement>("[data-board-player]");
+    gsap.set(playerRow ? [...boardRows, playerRow] : boardRows, { y: 0 });
+    gsap.set(boardEdge, { autoAlpha: 1 });
+
+    /** Sıralama panelindeki gibi: oyuncu alttan girer, geçtiği satır bir aşağı iner */
+    const buildClimb = () => {
+      const climb = gsap.timeline();
+      if (!playerRow || playerSlot === null) return climb;
+      for (let slot = boardRows.length - 1; slot >= playerSlot; slot--) {
+        const step = boardRows.length - 1 - slot;
+        const at = step * (CLIMB_STEP_DURATION + CLIMB_STEP_PAUSE);
+        const move = { duration: CLIMB_STEP_DURATION, ease: "power2.inOut" };
+        climb.to(playerRow, { y: -(step + 1) * BOARD_ROW_H, ...move }, at);
+        climb.to(boardRows[slot]!, { y: BOARD_ROW_H, ...move }, at);
+      }
+      return climb;
+    };
     const hudPanel = elevateHudPanel();
     const hudTargets = hudPanel ? [hudPanel.hex, hudPanel.score] : [];
 
@@ -233,6 +265,8 @@ export function MarathonResults({
       hideHudPanelElements();
       gsap.set(stage, { y: stageY });
       gsap.set(boardClip, { height: boardFullH, overflow: "visible" });
+      gsap.set(boardEdge, { autoAlpha: 0 });
+      buildClimb().progress(1);
       gsap.set(badge, { opacity: 0, scale: 0 });
       setCardAssembled();
       gsap.set(homeBtn, { y: 0, opacity: 1 });
@@ -375,6 +409,7 @@ export function MarathonResults({
         roundProps: "height",
         onComplete: () => {
           boardClip.style.overflow = "visible";
+          gsap.set(boardEdge, { autoAlpha: 0 });
         },
       },
       boardRevealStart,
@@ -398,6 +433,9 @@ export function MarathonResults({
       stageFinalStart,
     );
 
+    // İlk 10 — tablo yerine oturunca oyuncu sırasına tırmanır
+    tl.add(buildClimb(), stageFinalStart + stageFinalDuration + 0.15);
+
     // Buttons
     tl.to(
       homeBtn,
@@ -415,7 +453,7 @@ export function MarathonResults({
       stopRingSpin();
       restoreHudPanelElements();
     };
-  }, [designScale, freezeScene, instant]);
+  }, [designScale, freezeScene, instant, playerSlot]);
 
   /* ─── RENDER ─── */
   return (
@@ -459,8 +497,21 @@ export function MarathonResults({
               }}
             >
               <div ref={boardInnerRef}>
-                <ScoreboardTable entries={leaderboard} />
+                <ScoreboardTable
+                  entries={leaderboard}
+                  player={
+                    playerSlot === null
+                      ? null
+                      : { hex: playerHex, score, avatarSrc: avatarFaceSrc }
+                  }
+                />
               </div>
+              {/* Tablo açılırken alt kenar — maske tablonun kendi çizgisini gizler */}
+              <div
+                ref={boardEdgeRef}
+                aria-hidden
+                className="absolute bottom-0 left-0 h-px w-full bg-[#1A1A1A]"
+              />
             </div>
 
             {/* Card + Badge */}

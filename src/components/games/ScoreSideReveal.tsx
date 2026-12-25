@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import gsap from "gsap";
 import {
   getLabelImpact,
-  getScoreLabel,
-  type ScoreLabel,
+  pickScoreLabel,
+  rememberScoreLabel,
   SCORE_STACK_COLORS,
   SCORE_STACK_LAYERS,
   SCORE_STACK_STEP,
@@ -119,7 +119,13 @@ export default function ScoreSideReveal({
   const onScoreLandRef = useRef(onScoreLand);
   const onCompleteRef = useRef(onComplete);
   const onBonusLandRef = useRef(onBonusLand);
-  const label = labelOverride ?? getScoreLabel(points);
+  // Bir kez seçilir; animasyon sürerken kelime değişmez
+  const [picked] = useState(() => pickScoreLabel(points));
+  const label = labelOverride ?? picked?.text ?? null;
+  const labelTier = picked?.tier ?? "ok";
+  useEffect(() => {
+    if (picked) rememberScoreLabel(picked);
+  }, [picked]);
   const text = `+${points}`;
   const bonusLabel = bonus && bonus.points > 0 ? bonus.label : null;
   const bonusPoints = bonusLabel ? bonus!.points : 0;
@@ -186,7 +192,7 @@ export default function ScoreSideReveal({
         });
       });
 
-      const labelImpact = label ? getLabelImpact(label as ScoreLabel) : null;
+      const labelImpact = label ? getLabelImpact(labelTier) : null;
 
       if (labelEl) {
         setCenter(
@@ -304,7 +310,7 @@ export default function ScoreSideReveal({
       }
 
       if (bonusEl) {
-        const impact = getLabelImpact("SMOOTH!");
+        const impact = getLabelImpact("good");
         const bonusAt = tl.duration() + BONUS_DELAY;
         const count = { value: points };
 
@@ -446,7 +452,7 @@ export default function ScoreSideReveal({
     return () => {
       ctx.revert();
     };
-  }, [placement, points, label, bonusPoints, targetId]);
+  }, [placement, points, label, labelTier, bonusPoints, targetId]);
 
   return (
     <div

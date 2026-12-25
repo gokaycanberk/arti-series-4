@@ -99,25 +99,44 @@ export const SCORE_STACK_LAYERS = SCORE_STACK_COLORS.length;
 /** Figma: katmanlar arası ~15px */
 export const SCORE_STACK_STEP = 15;
 
-export type ScoreLabel =
-  | "UNREAL!"
-  | "SMOOTH!"
-  | "OK!"
-  | "NOPE!"
-  | "WHAT?";
+/** Puan seviyesine göre etiketler — her seferinde içinden biri rastgele gelir */
+const SCORE_LABELS = {
+  great: ["UNREAL!", "CRAZY!", "EPIC!", "WILD!", "INSANE!"],
+  good: ["SMOOTH!", "CLEAN!", "SOLID!", "NICE!", "SWEET!"],
+  ok: ["OK!", "FINE!", "FAIR!", "ALRIGHT!", "COOL!"],
+  bad: ["NOPE!", "OOPS!", "MISS!", "WHAT?", "REALLY?", "NAH!"],
+} as const;
 
-export function getScoreLabel(points: number): ScoreLabel | null {
-  if (points >= 900) return "UNREAL!";
-  if (points >= 700) return "SMOOTH!";
-  if (points >= 500) return "OK!";
-  if (points < 300) {
-    if (points === 0) return "NOPE!";
-    return points < 150 ? "WHAT?" : "NOPE!";
-  }
-  return null;
+type ScoreTier = keyof typeof SCORE_LABELS;
+
+export interface ScoreLabel {
+  text: string;
+  tier: ScoreTier;
 }
 
-/** Etiket çakılma şiddeti — UNREAL! en sert BAM */
+function getScoreTier(points: number): ScoreTier | null {
+  if (points >= 900) return "great";
+  if (points >= 700) return "good";
+  if (points >= 500) return "ok";
+  return points < 300 ? "bad" : null;
+}
+
+const lastLabels: Partial<Record<ScoreTier, string>> = {};
+
+/** Aynı seviyede art arda aynı kelime gelmez */
+export function pickScoreLabel(points: number): ScoreLabel | null {
+  const tier = getScoreTier(points);
+  if (!tier) return null;
+  const pool = SCORE_LABELS[tier].filter((text) => text !== lastLabels[tier]);
+  return { text: pool[Math.floor(Math.random() * pool.length)]!, tier };
+}
+
+/** Etiket ekrana geldi — sıradaki puanda tekrar seçilmesin */
+export function rememberScoreLabel({ text, tier }: ScoreLabel) {
+  lastLabels[tier] = text;
+}
+
+/** Etiket çakılma şiddeti — en iyi puan en sert BAM */
 export type LabelImpact = {
   startScale: number;
   overshoot: number;
@@ -126,9 +145,9 @@ export type LabelImpact = {
   startRotation: number;
 };
 
-export function getLabelImpact(label: ScoreLabel): LabelImpact {
-  switch (label) {
-    case "UNREAL!":
+export function getLabelImpact(tier: ScoreTier): LabelImpact {
+  switch (tier) {
+    case "great":
       return {
         startScale: 4.2,
         overshoot: 1.24,
@@ -136,7 +155,7 @@ export function getLabelImpact(label: ScoreLabel): LabelImpact {
         settle: 0.055,
         startRotation: -28,
       };
-    case "SMOOTH!":
+    case "good":
       return {
         startScale: 3.4,
         overshoot: 1.16,

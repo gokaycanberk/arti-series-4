@@ -76,6 +76,13 @@ function readPhoneKeyW(): number {
 
 type HeldKey = "left" | "right" | "down";
 
+/** Siyah kutu — her turda sıradaki metin */
+const ROUND_NOTES = [
+  "Yes, we think that's the right kerning.",
+  "Still got a problem with it?",
+  "Fill out the complaint form → info@artistudyo.com",
+] as const;
+
 /** Tek dokunuş — ince ayar (px) */
 const STEP_SIZE = 2;
 /** Yana basılı tutma: kısa bekleme, sonra giderek hızlanan kayma (px/s) */
@@ -832,8 +839,7 @@ export default function OpticalPanic({
               color: "#FFFFFF",
             }}
           >
-            Yes, we think that&apos;s the right kerning. Got a problem with it?
-            Cry here → info@artistudyo.com
+            {ROUND_NOTES[(attemptIndex ?? sequenceIndex ?? 0) % ROUND_NOTES.length]}
           </p>
         </div>
       </div>

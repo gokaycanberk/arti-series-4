@@ -3,12 +3,16 @@
 import { useEffect, useRef, useState } from "react";
 
 import ScoreSideReveal from "@/components/games/ScoreSideReveal";
+import { AVATAR_FACE_VARIANTS } from "@/lib/avatarFaces";
+import { MARATHON_MAX_SCORE } from "@/lib/scoreRing";
+import { clearScoreboard } from "@/lib/scoreboardClient";
 import {
   getTestAutoPlay,
   previewScore,
   requestFinishRound,
   setTestAutoPlay,
 } from "@/lib/testMode";
+import { useGameStore } from "@/stores/gameStore";
 
 export interface TestPanelGame {
   id: string;
@@ -23,16 +27,87 @@ interface TestPanelProps {
   onJump: (gameIndex: number, attemptIndex: number) => void;
   onSkipRound: () => void;
   onResults: (score?: number) => void;
+  onScoresCleared: () => void;
 }
 
 const SAMPLE_SCORES = [1000, 820, 550, 400, 200, 0];
-/** Sonuç tablosunda denenecek yerler */
-const SAMPLE_RESULTS = [
-  { label: "1.", score: 12800 },
-  { label: "5.", score: 6900 },
-  { label: "10.", score: 1300 },
-  { label: "Dışı", score: 900 },
-];
+/** Tabloya yazılacak örnek puanlar; null = rastgele */
+const SAMPLE_RESULTS = [12800, 6900, 1300, null];
+
+const CLEAR_KEY_STORAGE = "gec-test-clear-key";
+const CLEAR_CONFIRM_MS = 4000;
+
+/** Her örnek kayıt ayrı bir oyuncu gibi görünsün */
+function becomeRandomPlayer() {
+  const value = Math.floor(Math.random() * 0x1000000);
+  const face = Math.floor(Math.random() * AVATAR_FACE_VARIANTS.length);
+  useGameStore
+    .getState()
+    .setNickname(`#${value.toString(16).padStart(6, "0").toUpperCase()}`);
+  useGameStore.setState({ avatarFaceSrc: AVATAR_FACE_VARIANTS[face]! });
+}
+
+type ClearState = "idle" | "confirm" | "busy" | "wrong" | "error" | number;
+
+function clearLabel(state: ClearState): string {
+  if (typeof state === "number") return `${state} kayıt silindi`;
+  return {
+    idle: "CLEAR DB",
+    confirm: "Emin misin? Hepsi silinir",
+    busy: "Siliniyor…",
+    wrong: "Şifre yanlış",
+    error: "Silinemedi",
+  }[state];
+}
+
+function ClearDbButton({ onCleared }: { onCleared: () => void }) {
+  const [state, setState] = useState<ClearState>("idle");
+
+  useEffect(() => {
+    if (state === "idle" || state === "busy") return;
+    const timer = window.setTimeout(() => setState("idle"), CLEAR_CONFIRM_MS);
+    return () => window.clearTimeout(timer);
+  }, [state]);
+
+  const handleClick = async () => {
+    if (state !== "confirm") {
+      setState("confirm");
+      return;
+    }
+    const key =
+      window.sessionStorage.getItem(CLEAR_KEY_STORAGE) ??
+      window.prompt("CLEAR DB şifresi");
+    if (!key) {
+      setState("idle");
+      return;
+    }
+    setState("busy");
+    try {
+      const removed = await clearScoreboard(key);
+      if (removed === null) {
+        window.sessionStorage.removeItem(CLEAR_KEY_STORAGE);
+        setState("wrong");
+        return;
+      }
+      window.sessionStorage.setItem(CLEAR_KEY_STORAGE, key);
+      setState(removed);
+      onCleared();
+    } catch {
+      setState("error");
+    }
+  };
+
+  return (
+    <button
+      type="button"
+      className={`${BUTTON} w-full ${state === "confirm" ? "bg-[#FF3355]" : ""}`}
+      disabled={state === "busy"}
+      onClick={() => void handleClick()}
+    >
+      {clearLabel(state)}
+    </button>
+  );
+}
 
 const BUTTON =
   "cursor-pointer border border-[#1A1A1A] px-2 py-1 disabled:cursor-default disabled:opacity-35 enabled:hover:bg-[#1A1A1A] enabled:hover:text-white";
@@ -44,6 +119,7 @@ export function TestPanel({
   onJump,
   onSkipRound,
   onResults,
+  onScoresCleared,
 }: TestPanelProps) {
   const [open, setOpen] = useState(false);
   const [autoPlay, setAutoPlay] = useState(getTestAutoPlay);
@@ -120,18 +196,29 @@ export function TestPanel({
               <button type="button" className={BUTTON} onClick={() => onResults()}>
                 Sonuç ekranı
               </button>
-              <div className="flex gap-1">
-                {SAMPLE_RESULTS.map(({ label, score }) => (
+            </div>
+
+            <div>
+              <p className="mb-1">Puan tablosu: örnek oyuncu kaydet</p>
+              <div className="mb-1 flex gap-1">
+                {SAMPLE_RESULTS.map((score) => (
                   <button
-                    key={label}
+                    key={score ?? "random"}
                     type="button"
-                    className={`${BUTTON} flex-1`}
-                    onClick={() => onResults(score)}
+                    className={`${BUTTON} flex-1 !px-0`}
+                    onClick={() => {
+                      becomeRandomPlayer();
+                      onResults(
+                        score ??
+                          Math.floor(Math.random() * (MARATHON_MAX_SCORE + 1)),
+                      );
+                    }}
                   >
-                    {label}
+                    {score ?? "Rastgele"}
                   </button>
                 ))}
               </div>
+              <ClearDbButton onCleared={onScoresCleared} />
             </div>
 
             <div className="flex gap-1">

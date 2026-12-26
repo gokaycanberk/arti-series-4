@@ -19,6 +19,12 @@ import {
 import { getMarathonDevConfig } from "@/lib/marathonDev";
 import { OPTICAL_PANIC_FALL_SECONDS } from "@/lib/opticalPanicWords";
 import { UNTITLED_SECONDS } from "@/lib/untitledProject";
+import { toScoreboardEntry, type ScoreboardEntry } from "@/lib/scoreboard";
+import {
+  fetchScoreSession,
+  fetchTopScores,
+  submitScore,
+} from "@/lib/scoreboardClient";
 import { TEST_MODE } from "@/lib/testMode";
 import {
   pickGradientGuruSession,
@@ -150,6 +156,39 @@ export default function OnboardingPage() {
     useGameStore.getState().pickAvatarFace();
   }, []);
 
+  /* ── Puan tablosu ── */
+  const [board, setBoard] = useState<ScoreboardEntry[] | null>(null);
+  const scoreSessionRef = useRef<Promise<string> | null>(null);
+  /** Her sonuç ekranında artar — önceki oyunun geç gelen yanıtı yok sayılır */
+  const boardRunRef = useRef(0);
+
+  const startScoreSession = useCallback(() => {
+    const session = fetchScoreSession();
+    session.catch(() => {});
+    scoreSessionRef.current = session;
+  }, []);
+
+  /** Tabloyu getirir; save açıksa puanı da kaydeder. Hata olursa oyun akışı sürer. */
+  const loadBoard = useCallback((score: number, save: boolean) => {
+    const run = ++boardRunRef.current;
+    const { nickname, avatarFaceSrc: face } = useGameStore.getState();
+    const session = scoreSessionRef.current;
+    scoreSessionRef.current = null;
+    setBoard(null);
+
+    const submit = async () => {
+      const token = await (session ?? fetchScoreSession()).catch(() =>
+        fetchScoreSession(),
+      );
+      return submitScore({ ...toScoreboardEntry(nickname, score, face), token });
+    };
+    (save ? submit().catch(fetchTopScores) : fetchTopScores())
+      .then((entries) => {
+        if (boardRunRef.current === run) setBoard(entries);
+      })
+      .catch((error: unknown) => console.warn("scoreboard", error));
+  }, []);
+
   const activeGame = MARATHON_GAMES[gameIndex] ?? MARATHON_GAMES[0]!;
   const ActiveComponent = activeGame.Component;
   const avatarFaceSrc = useGameStore((s) => s.avatarFaceSrc);
@@ -168,6 +207,7 @@ export default function OnboardingPage() {
   };
 
   const handleTransitionComplete = () => {
+    startScoreSession();
     setPhase("game");
   };
 
@@ -199,7 +239,8 @@ export default function OnboardingPage() {
 
     setPhase("results");
     useGameStore.getState().addMarathonScore(marathonScoreRef.current);
-  }, [gameIndex, attemptIndex, testRun]);
+    loadBoard(marathonScoreRef.current, true);
+  }, [gameIndex, attemptIndex, testRun, loadBoard]);
 
   const jumpToRound = useCallback((nextGame: number, nextAttempt: number) => {
     setGameIndex(nextGame);
@@ -221,7 +262,9 @@ export default function OnboardingPage() {
     setCompletedRounds(MARATHON_TOTAL_STEPS);
     setTestRun((prev) => prev + 1);
     setPhase("results");
-  }, []);
+    // Yalnızca panelden seçilen örnek puan kaydedilir; sayfa yenilemek kaydetmez
+    loadBoard(marathonScoreRef.current, testScore !== undefined);
+  }, [loadBoard]);
 
   const skipRound = useCallback(() => {
     if (attemptIndex + 1 < getMarathonRepeats(gameIndex)) {
@@ -378,6 +421,7 @@ export default function OnboardingPage() {
       {phase === "results" && (
         <MarathonResults
           score={marathonScore}
+          board={board}
           onPlayAgain={handlePlayAgain}
           key={`results-${testRun}`}
           instant={MARATHON_DEV.instantResults}
@@ -392,6 +436,10 @@ export default function OnboardingPage() {
           onJump={jumpToRound}
           onSkipRound={skipRound}
           onResults={jumpToResults}
+          onScoresCleared={() => {
+            boardRunRef.current++;
+            setBoard(null);
+          }}
         />
       )}
     </div>

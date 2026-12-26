@@ -284,7 +284,7 @@ export default function OnboardingPage() {
   }, [devStartIndex]);
 
   return (
-    <div className="fixed inset-0 h-screen w-screen overflow-hidden bg-[#E8E8E8]">
+    <div className="fixed inset-0 h-dvh w-screen overflow-hidden bg-[#E8E8E8]">
       <div
         id="flash-overlay"
         className="fixed inset-0 z-[9999] pointer-events-none"

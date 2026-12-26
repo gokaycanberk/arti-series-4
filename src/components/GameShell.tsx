@@ -2,6 +2,7 @@
 
 import gsap from "gsap";
 import Link from "next/link";
+import { StudyoCredit } from "@/components/StudyoCredit";
 import { useEffect, useLayoutEffect, useState, useCallback, useRef } from "react";
 import { GameDescBox } from "@/components/GameDescBox";
 import {
@@ -278,7 +279,7 @@ export function GameShell({
           id="gs-site-logo"
           href="/"
           aria-label="Go to home"
-          className="absolute left-1/2 flex -translate-x-1/2 items-center justify-center"
+          className={`${gameHidden ? "" : "site-chrome-logo"} absolute left-1/2 flex -translate-x-1/2 items-center justify-center`}
           style={{
             top: SHELL_LOGO_TOP,
             width: SHELL_LOGO_WIDTH,
@@ -436,27 +437,13 @@ export function GameShell({
       </div>
 
       {/* Footer */}
-      <div
-        id="gs-site-footer"
-        className="absolute bottom-4 flex flex-col items-end gap-0.5"
+      <StudyoCredit
+        className={gameHidden ? "" : "site-chrome-credit"}
         style={{
-          right: SHELL_PANEL_INSET_X,
-          zIndex: 60,
-          opacity: introActive ? 0 : 1,
+          opacity: introActive && !isPhone ? 0 : 1,
           transition: "opacity 0.4s ease",
         }}
-      >
-        <span className="text-[9px] text-[#999]">created by</span>
-        <a
-          href="https://studyo.co"
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-label="+Stüdyo"
-        >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/logo.svg" alt="+Stüdyo" width={53} height={13} />
-        </a>
-      </div>
+      />
     </div>
   );
 }

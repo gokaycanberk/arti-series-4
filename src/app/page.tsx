@@ -1,7 +1,6 @@
 "use client";
 
 import gsap from "gsap";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
@@ -12,6 +11,7 @@ import { SHELL_LOGO_HEIGHT, SHELL_LOGO_TOP } from "@/lib/gameShellLayout";
 import { useIsPhone } from "@/lib/useIsPhone";
 import { LOGO_ASPECT } from "@/components/intro/xmasIntroConfig";
 import PressButton from "@/components/PressButton";
+import { StudyoCredit } from "@/components/StudyoCredit";
 
 /**
  * Giriş yerleşimi — good-eye-club-giris.html (1440×900 sahne).
@@ -311,7 +311,7 @@ export default function HomePage() {
           ref={topLogoRef}
           src="/layers/goodeyelogo.gif"
           alt="Good Eye Club"
-          className="pointer-events-none fixed left-1/2 z-40 select-none will-change-transform"
+          className="site-chrome-logo pointer-events-none fixed left-1/2 z-40 select-none will-change-transform"
           style={{
             // Telefonda oyun sayfalarındaki logoyla aynı boy ve yer
             top: isPhone ? SHELL_LOGO_TOP : 20,
@@ -343,19 +343,7 @@ export default function HomePage() {
           </div>
         </div>
 
-        {/* Telefonda tek satır, ortada; bilgisayarda sağ altta iki satır */}
-        <div className="fixed bottom-6 left-1/2 z-60 flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap md:left-auto md:right-6 md:translate-x-0 md:flex-col md:items-end md:gap-0.5">
-          <span className="text-[9px] text-[#999]">created by</span>
-          <Link
-            href="https://studyo.co"
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label="+Stüdyo"
-          >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/logo.svg" alt="+Stüdyo" width={53} height={13} />
-          </Link>
-        </div>
+        <StudyoCredit desktop="home" className="site-chrome-credit" />
       </section>
     </div>
   );

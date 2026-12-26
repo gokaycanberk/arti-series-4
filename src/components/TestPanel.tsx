@@ -91,7 +91,7 @@ export function TestPanel({
 
       <div
         id="test-panel"
-        className="fixed bottom-[18px] left-[70px] z-[10000] font-mono text-[11px] leading-tight text-[#1A1A1A]"
+        className="fixed bottom-[18px] left-3 md:left-[70px] z-[10000] font-mono text-[11px] leading-tight text-[#1A1A1A]"
       >
         {open && (
           <div className="mb-2 flex w-[270px] flex-col gap-3 border border-[#1A1A1A] bg-white p-3">

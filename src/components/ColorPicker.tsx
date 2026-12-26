@@ -1,9 +1,16 @@
 "use client";
 
 import gsap from "gsap";
-import { useCallback, useEffect, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useState,
+  useSyncExternalStore,
+  type CSSProperties,
+} from "react";
 
 import PressButton from "@/components/PressButton";
+import { StudyoCredit } from "@/components/StudyoCredit";
 import { useGameStore } from "@/stores/gameStore";
 
 const AVATAR_SOURCES = [
@@ -57,6 +64,36 @@ const AVATAR_SOURCES_DOUBLED = [...AVATAR_SOURCES, ...AVATAR_SOURCES];
 const WHEEL_SIZE = 280;
 const WHEEL_RADIUS = WHEEL_SIZE / 2;
 const PICKER_STROKE = "1.5px solid #1A1A1A";
+
+/** İsim kutusu + çember + alt satır (aralarıyla) ve üst boşluk */
+const PICKER_CONTENT_H = 601;
+const PICKER_TOP_MARGIN = 24;
+/** Kısa telefon ekranı — üstte menü, altta imza için ayrılan yer */
+const PHONE_TOP_CLEAR = 88;
+const PHONE_BOTTOM_CLEAR = 50;
+
+/** Telefonda içerik menü ile imza arasına sığmıyorsa küçülme oranı */
+function readPhoneFit(): number {
+  if (window.innerWidth >= 768) return 1;
+  const room = window.innerHeight - PHONE_TOP_CLEAR - PHONE_BOTTOM_CLEAR;
+  return Math.min(1, room / PICKER_CONTENT_H);
+}
+
+function subscribeToResize(onChange: () => void) {
+  window.addEventListener("resize", onChange);
+  return () => window.removeEventListener("resize", onChange);
+}
+
+function getPhoneFitStyle(fit: number): CSSProperties | undefined {
+  if (fit >= 1) return undefined;
+  const shift =
+    (PHONE_TOP_CLEAR - PHONE_BOTTOM_CLEAR - PICKER_TOP_MARGIN * fit) / 2;
+  return {
+    bottom: "auto",
+    height: "100dvh",
+    transform: `translateY(${shift}px) scale(${fit})`,
+  };
+}
 
 interface FloatingItem {
   src: string;
@@ -202,6 +239,12 @@ export default function ColorPicker({
   const [isDragging, setIsDragging] = useState(false);
   const [isAnimating, setIsAnimating] = useState(false);
 
+  const phoneFit = useSyncExternalStore(
+    subscribeToResize,
+    readPhoneFit,
+    () => 1,
+  );
+
   // --- MOUNT ---
   useEffect(() => {
     const header = document.querySelector("header");
@@ -327,8 +370,8 @@ export default function ColorPicker({
 
       setSelectedColor({ hex, h: hue, s: sat });
       setIndicatorPos({
-        x: clientX - rect.left,
-        y: clientY - rect.top,
+        x: ((clientX - rect.left) * WHEEL_SIZE) / rect.width,
+        y: ((clientY - rect.top) * WHEEL_SIZE) / rect.height,
       });
     },
     [isAnimating],
@@ -569,7 +612,10 @@ export default function ColorPicker({
         ))}
 
       {/* Center Content */}
-      <div className="absolute inset-0 z-10 flex flex-col items-center justify-center">
+      <div
+        className="absolute inset-0 z-10 flex flex-col items-center justify-center"
+        style={getPhoneFitStyle(phoneFit)}
+      >
         {/* Pick your name box */}
         <div
           id="pick-name-box"
@@ -668,6 +714,8 @@ export default function ColorPicker({
           />
         </div>
       </div>
+
+      <StudyoCredit desktop="hidden" className="site-chrome-credit" />
     </>
   );
 }

@@ -47,6 +47,8 @@ export const MENU_ITEM_FONT = `min(clamp(72px, ${(MENU_FONT_SIZE / 1080) * 100}v
 export const MENU_LEFT = "calc(var(--side-inset) - 2px)";
 
 export const MENU_BLUR_PX = 12;
+export const MENU_BLUR_IN_DURATION = 0.45;
+export const MENU_BLUR_OUT_DURATION = 0.35;
 export const MENU_BLUR_BG = "rgba(229, 229, 229, 0.68)";
 
 export const MENU_ITEM_STAGGER = 0.12;

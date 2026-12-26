@@ -5,6 +5,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import XmasSnow from "@/components/intro/XmasSnow";
+import { StudyoCredit } from "@/components/StudyoCredit";
 import PressButton from "@/components/PressButton";
 import {
   MENU_BAR_INK_VAR,
@@ -634,6 +635,14 @@ export function MarathonResults({
           />
         </div>
       </div>
+
+      {night && (
+        <StudyoCredit
+          desktop="hidden"
+          light
+          className="credit-fade-in site-chrome-credit"
+        />
+      )}
     </div>
   );
 }

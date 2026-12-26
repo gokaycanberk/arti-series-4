@@ -49,6 +49,21 @@
   text-box-edge: cap alphabetic;
 }
 
+/* Menü açıkken sayfadaki logo ve imza gizli — yerlerinde menüdeki kopyaları var */
+body[data-site-menu="open"] :is(.site-chrome-logo, .site-chrome-credit) {
+  visibility: hidden;
+}
+
+.credit-fade-in {
+  animation: credit-fade-in 1s ease both;
+}
+
+@keyframes credit-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
 .menu-item-label {
   color: #000;
   font-family: var(--font-planc), Planc, sans-serif;

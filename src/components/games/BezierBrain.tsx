@@ -60,10 +60,12 @@ const DESC_COPY = {
 };
 
 const DOT_RADIUS = 7;
+/** Telefon — DONE tuşu alttaki imzanın üstünde durur */
+const PHONE_DONE_BOTTOM = 44;
 /** Telefon — harf, kutuların altı ile DONE tuşunun üstü arasında kalır */
 const PHONE_LETTER_AREA = {
   top: SHELL_PANEL_TOP + PHONE_PANEL.stackHeight + 32,
-  bottom: "calc(3% + 98px)",
+  bottom: PHONE_DONE_BOTTOM + 98,
   left: SHELL_PANEL_INSET_X,
   right: SHELL_PANEL_INSET_X,
 } as const;
@@ -1124,7 +1126,7 @@ export default function BezierBrain({
           <div
             ref={doneWrapRef}
             className="absolute left-1/2 z-20 -translate-x-1/2"
-            style={{ bottom: "3%" }}
+            style={{ bottom: isPhone ? PHONE_DONE_BOTTOM : "3%" }}
           >
             <DoneKeycap onPress={handleDone} disabled={doneExiting} />
           </div>

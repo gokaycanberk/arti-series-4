@@ -14,6 +14,8 @@ import {
 import {
   MENU_BLUR_BG,
   MENU_BLUR_BG_VAR,
+  MENU_BLUR_IN_DURATION,
+  MENU_BLUR_OUT_DURATION,
   MENU_BLUR_PX,
   MENU_ITEM_ENTER_DURATION,
   MENU_ITEM_EXIT_DURATION,
@@ -24,6 +26,7 @@ import {
   menuItemTop,
 } from "./constants";
 import { useSiteMenu } from "./SiteMenuContext";
+import { SiteMenuChrome } from "./SiteMenuChrome";
 import { WhyPanel } from "./WhyPanel";
 
 export function SiteMenuOverlay() {
@@ -158,14 +161,14 @@ export function SiteMenuOverlay() {
     if (menuVisible) {
       gsap.to(blur, {
         opacity: 1,
-        duration: 0.45,
+        duration: MENU_BLUR_IN_DURATION,
         ease: "power2.out",
         pointerEvents: "auto",
       });
     } else {
       gsap.to(blur, {
         opacity: 0,
-        duration: 0.35,
+        duration: MENU_BLUR_OUT_DURATION,
         ease: "power2.in",
         pointerEvents: "none",
       });
@@ -287,6 +290,7 @@ export function SiteMenuOverlay() {
       </nav>
 
       <WhyPanel />
+      <SiteMenuChrome />
     </>
   );
 }

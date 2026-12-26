@@ -16,8 +16,9 @@ import {
   scoreFromGradientDistance,
 } from "@/components/games/scoreUtils";
 import {
-  getGradientGuruRound,
+  drawGradientGuruRound,
   pickGradientGuruSession,
+  pickGradientGuruStart,
   type GradientGuruRound,
 } from "@/lib/gradientGuruVariations";
 
@@ -36,8 +37,8 @@ interface GradientGuruProps {
   /** Maraton / test: 0…2 — sessionPicks içindeki sıra */
   sequenceIndex?: number;
   attemptIndex?: number;
-  /** 7'den seçilen 3 benzersiz gradient index'i */
-  sessionPicks?: readonly number[];
+  /** Oturum için üretilmiş turlar */
+  sessionPicks?: readonly GradientGuruRound[];
 }
 
 type Phase = "idle" | "intro" | "setup" | "playing" | "revealing" | "collapsing" | "done";
@@ -53,7 +54,7 @@ const DOT_SIZE = 35;
 const DOT_R = DOT_SIZE / 2;
 const BOX_W_RATIO = 0.55;
 const BOX_H_RATIO = 0.6;
-/** Telefon — görsellerin oranı; kırpılmaz, doğru noktalar renklerle örtüşür */
+/** Telefon — yatay kutu */
 const PHONE_BOX_ASPECT = 16 / 9;
 /** Telefon — kutu, bilgi ve skor kutularından biraz uzaklaşır */
 const PHONE_STAGE_SHIFT = 32;
@@ -136,8 +137,20 @@ function clamp(val: number, min: number, max: number) {
   return Math.max(min, Math.min(max, val));
 }
 
-function randomStartPos(): Point {
-  return { x: 0.2 + Math.random() * 0.6, y: 0.2 + Math.random() * 0.6 };
+function GradientCanvas({
+  round,
+  width,
+  height,
+}: {
+  round: GradientGuruRound;
+  width: number;
+  height: number;
+}) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useLayoutEffect(() => {
+    if (ref.current) drawGradientGuruRound(ref.current, round, width, height);
+  }, [round, width, height]);
+  return <canvas ref={ref} aria-hidden className="block h-full w-full" />;
 }
 
 function DragDot() {
@@ -234,7 +247,7 @@ export default function GradientGuru({
   });
 
   const currentRound: GradientGuruRound = useMemo(
-    () => getGradientGuruRound(sessionPicks, sequenceIndex),
+    () => sessionPicks[sequenceIndex % sessionPicks.length]!,
     [sessionPicks, sequenceIndex],
   );
 
@@ -249,7 +262,7 @@ export default function GradientGuru({
     queueMicrotask(() => {
       roundFinishedRef.current = false;
       guessesAtPlayStartRef.current = null;
-      setGuesses([randomStartPos(), randomStartPos()]);
+      setGuesses(pickGradientGuruStart(currentRound));
       setShowReveal(false);
       setFlyScore(null);
       doneExitTweenRef.current?.kill();
@@ -265,7 +278,7 @@ export default function GradientGuru({
         setPhase("intro");
       }
     });
-  }, [shellReady, gameKey, sequenceIndex, attemptIndex]);
+  }, [shellReady, gameKey, sequenceIndex, attemptIndex, currentRound]);
 
   useEffect(() => {
     if (phase !== "playing" || guessesAtPlayStartRef.current !== null) return;
@@ -493,7 +506,7 @@ export default function GradientGuru({
           ? scoreFromGradientDistance(
               averageGradientMissPx(
                 guesses,
-                [currentRound.start, currentRound.end],
+                currentRound.points,
                 boxSize.w,
                 boxSize.h,
               ),
@@ -588,16 +601,11 @@ export default function GradientGuru({
 
   /* ── Computed pixel positions ── */
   const correctPx = useMemo(
-    () => [
-      {
-        x: currentRound.start.x * boxSize.w,
-        y: currentRound.start.y * boxSize.h,
-      },
-      {
-        x: currentRound.end.x * boxSize.w,
-        y: currentRound.end.y * boxSize.h,
-      },
-    ],
+    () =>
+      currentRound.points.map((point) => ({
+        x: point.x * boxSize.w,
+        y: point.y * boxSize.h,
+      })),
     [currentRound, boxSize],
   );
 
@@ -656,19 +664,22 @@ export default function GradientGuru({
           className="relative"
           style={{ width: boxSize.w, height: boxSize.h }}
         >
-          {/* Gradient image (from public folder) */}
+          {/* Gradient — gizli noktalardan hesaplanır */}
           <div
             ref={imageRef}
             className="absolute"
             style={{
               inset: 0,
-              backgroundImage: `url(${currentRound.image})`,
-              backgroundSize: "cover",
-              backgroundPosition: "center",
               transform: "scaleX(0) scaleY(0)",
               transformOrigin: "center center",
             }}
-          />
+          >
+            <GradientCanvas
+              round={currentRound}
+              width={boxSize.w}
+              height={boxSize.h}
+            />
+          </div>
 
           {/* Border — bracket çizgileriyle aynı stroke */}
           <div

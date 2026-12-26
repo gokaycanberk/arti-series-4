@@ -20,7 +20,10 @@ import { getMarathonDevConfig } from "@/lib/marathonDev";
 import { OPTICAL_PANIC_FALL_SECONDS } from "@/lib/opticalPanicWords";
 import { UNTITLED_SECONDS } from "@/lib/untitledProject";
 import { TEST_MODE } from "@/lib/testMode";
-import { pickGradientGuruSession } from "@/lib/gradientGuruVariations";
+import {
+  pickGradientGuruSession,
+  type GradientGuruRound,
+} from "@/lib/gradientGuruVariations";
 import { useGameStore } from "@/stores/gameStore";
 
 /** Yalnızca test modunda yüklenir */
@@ -47,7 +50,7 @@ type MarathonEntry = {
     round: number;
     timeLeft: number;
     sequenceIndex?: number;
-    sessionPicks?: readonly number[];
+    sessionPicks?: readonly GradientGuruRound[];
   }>;
 };
 

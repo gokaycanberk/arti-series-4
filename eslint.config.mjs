@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Dışarıdan gelen hazır ses dosyası
+    "public/goodeyeclub_sound.js",
   ]),
 ]);
 

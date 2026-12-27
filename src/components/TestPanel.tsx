@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import ScoreSideReveal from "@/components/games/ScoreSideReveal";
 import { AVATAR_FACE_VARIANTS } from "@/lib/avatarFaces";
 import { MARATHON_MAX_SCORE } from "@/lib/scoreRing";
 import { clearScoreboard } from "@/lib/scoreboardClient";
+import { isMuted, onMuteChange, setMuted } from "@/lib/sound";
 import {
   getTestAutoPlay,
   previewScore,
@@ -122,6 +123,7 @@ export function TestPanel({
   onScoresCleared,
 }: TestPanelProps) {
   const [open, setOpen] = useState(false);
+  const soundOff = useSyncExternalStore(onMuteChange, isMuted, () => false);
   const [autoPlay, setAutoPlay] = useState(getTestAutoPlay);
   const [sample, setSample] = useState<{
     points: number;
@@ -276,6 +278,15 @@ export function TestPanel({
                 820 + SPEED BONUS
               </button>
             </div>
+
+            <label className="flex cursor-pointer items-center gap-2">
+              <input
+                type="checkbox"
+                checked={!soundOff}
+                onChange={(e) => setMuted(!e.target.checked)}
+              />
+              Ses ve müzik (M)
+            </label>
 
             <label className="flex cursor-pointer items-center gap-2">
               <input

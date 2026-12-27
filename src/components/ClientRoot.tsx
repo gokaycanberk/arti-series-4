@@ -1,9 +1,11 @@
 "use client";
 
+import Script from "next/script";
 import type { PropsWithChildren } from "react";
-import { useLayoutEffect } from "react";
+import { useEffect, useLayoutEffect } from "react";
 
 import { SiteMenuOverlay, SiteMenuProvider, SiteMenuToggle } from "@/components/site-menu";
+import { applySound, initSound } from "@/lib/sound";
 import { useGameStore } from "@/stores/gameStore";
 
 /**
@@ -18,6 +20,8 @@ export function ClientRoot({ children }: PropsWithChildren) {
     hydrateNicknameFromStorage();
   }, [hydrateNicknameFromStorage]);
 
+  useEffect(() => initSound(), []);
+
   return (
     <SiteMenuProvider>
       <div className="flex min-h-screen flex-col overflow-x-clip bg-background">
@@ -25,6 +29,7 @@ export function ClientRoot({ children }: PropsWithChildren) {
       </div>
       <SiteMenuToggle />
       <SiteMenuOverlay />
+      <Script src="/goodeyeclub_sound.js" onReady={applySound} />
     </SiteMenuProvider>
   );
 }

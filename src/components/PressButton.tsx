@@ -165,7 +165,14 @@ export default function PressButton({
       if (targetRef.current === 1 && !latchedRef.current) {
         // Telefonun aynı dokunuş için ürettiği tıklama, yeni açılan sayfada
         // aynı yere denk gelen butona basmasın (AGAIN! → LET'S GO!)
-        if (event.cancelable) event.preventDefault();
+        if (event.cancelable) {
+          event.preventDefault();
+          // Ses katmanı tıklamayı dinliyor: iptal edilen tıklama aynı butona,
+          // sayfa değişmeden önce verilir
+          svgRef.current?.dispatchEvent(
+            new MouseEvent("click", { bubbles: true, cancelable: true }),
+          );
+        }
         release();
       }
     };

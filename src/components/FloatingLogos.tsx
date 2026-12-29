@@ -4,6 +4,7 @@ import Image from "next/image";
 import { useEffect, useRef } from "react";
 
 import { HOME_GAME_LOGOS } from "@/lib/homeGameLogos";
+import { useIsPhone } from "@/lib/useIsPhone";
 
 interface FloatingLogosProps {
   /** Intro bittikten sonra fizik döngüsünü başlat */
@@ -42,6 +43,8 @@ interface LogoState {
 const ROT_SPRING = 3.6;
 const ROT_DAMPING = 2.2;
 const RAMP_SECONDS = 2;
+/** Telefonda süzülme daralır — ovaller metnin üstüne gelmesin */
+const PHONE_FLOAT_SCALE = 0.5;
 
 /** Fırlatma — bırakınca hıza göre en fazla ~2 cm daha süzülür, geri dönmez */
 const THROW_MAX_PX = 80;
@@ -96,17 +99,20 @@ function makeState(index: number): LogoState {
 function floatOffset(
   s: LogoState,
   elapsed: number,
+  scale: number,
 ): { fx: number; fy: number; fr: number } {
   const ramp = clamp((elapsed - s.floatStart) / RAMP_SECONDS, 0, 1);
   const rotRamp = clamp(elapsed / RAMP_SECONDS, 0, 1);
   return {
-    fx: ramp * s.ampX * Math.sin(s.freqX * elapsed + s.phaseX),
-    fy: ramp * s.ampY * Math.sin(s.freqY * elapsed + s.phaseY),
+    fx: scale * ramp * s.ampX * Math.sin(s.freqX * elapsed + s.phaseX),
+    fy: scale * ramp * s.ampY * Math.sin(s.freqY * elapsed + s.phaseY),
     fr: rotRamp * s.ampRot * Math.sin(s.freqRot * elapsed + s.phaseRot),
   };
 }
 
 export default function FloatingLogos({ active }: FloatingLogosProps) {
+  const isPhone = useIsPhone();
+  const floatScaleRef = useRef(1);
   const itemRefs = useRef<(HTMLDivElement | null)[]>([]);
   const statesRef = useRef<LogoState[]>(
     HOME_GAME_LOGOS.map((_, i) => makeState(i)),
@@ -117,6 +123,10 @@ export default function FloatingLogos({ active }: FloatingLogosProps) {
   const rafRef = useRef<number | null>(null);
   const elapsedRef = useRef(0);
   const samplesRef = useRef<PointerSample[]>([]);
+
+  useEffect(() => {
+    floatScaleRef.current = isPhone ? PHONE_FLOAT_SCALE : 1;
+  }, [isPhone]);
 
   useEffect(() => {
     if (!active) return;
@@ -143,7 +153,7 @@ export default function FloatingLogos({ active }: FloatingLogosProps) {
 
       for (let i = 0; i < states.length; i++) {
         const s = states[i]!;
-        const { fx, fy, fr } = floatOffset(s, elapsed);
+        const { fx, fy, fr } = floatOffset(s, elapsed, floatScaleRef.current);
 
         if (draggingRef.current !== i) {
           if (s.vx !== 0 || s.vy !== 0) {
@@ -295,8 +305,9 @@ export default function FloatingLogos({ active }: FloatingLogosProps) {
           }}
           className="pointer-events-auto absolute will-change-transform"
           style={{
-            left: layer.left,
-            top: layer.top,
+            left: isPhone ? layer.phone.x : layer.left,
+            top: isPhone ? layer.phone.y : layer.top,
+            translate: isPhone ? "-50% -50%" : undefined,
             width: layer.width,
             zIndex: index + 1,
             transformOrigin: "center center",

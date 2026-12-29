@@ -13,6 +13,9 @@ import { LOGO_ASPECT } from "@/components/intro/xmasIntroConfig";
 import PressButton from "@/components/PressButton";
 import { StudyoCredit } from "@/components/StudyoCredit";
 
+const HOME_TEXT =
+  "At Artı Stüdyo, we’re visually obsessed graphic designers. Spacing, curves, color gradients, anchor points: we can’t help but love this stuff, probably a bit more than we should. So we built five games to test your eye and make our obsession your problem too. Welcome to the Good Eye Club. Your eye is on a short probation.";
+
 /**
  * Giriş yerleşimi — good-eye-club-giris.html (1440×900 sahne).
  * Aşağıdaki tüm px değerleri introScale ile çarpılır.
@@ -327,10 +330,7 @@ export default function HomePage() {
         {/* z-index verme: buton (z-30) logoların (z-20) üstünde kalmalı */}
         <div className="pointer-events-none relative mx-auto flex min-h-[calc(100vh-12rem)] max-w-[500px] flex-col items-center justify-center gap-10 pt-16 text-center">
           <p className="text-sm leading-relaxed text-[#1A1A1A] md:text-base md:leading-[1.6]">
-            Gorem ipsum dolor sit amet, consectetur adipiscing elit. Etiam eu
-            turpis molestie, dictum est a, mattis tellus. Sed dignissim, metus
-            nec fringilla accumsan, risus sem sollicitudin lacus, ut interdum t
-            Aliquam in elementum tellus. Etiam eu turpis
+            {HOME_TEXT}
           </p>
 
           <div className="pointer-events-auto relative z-30">

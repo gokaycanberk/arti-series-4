@@ -27,6 +27,8 @@ export interface HomeGameLogoLayer {
   top: string;
   width: string;
   rotate: number;
+  /** Telefonda ovalin merkezi — metnin üstünde ya da altında kalır */
+  phone: { x: string; y: string };
 }
 
 /**
@@ -44,6 +46,7 @@ export const HOME_GAME_LOGOS: readonly HomeGameLogoLayer[] = [
     top: figmaTop(168),
     width: figmaWidth(542),
     rotate: 23.96,
+    phone: { x: "25%", y: "calc(30% - 72px)" },
   },
   {
     // 1 — Retina Check: biraz aşağı
@@ -55,6 +58,7 @@ export const HOME_GAME_LOGOS: readonly HomeGameLogoLayer[] = [
     top: figmaTop(-100),
     width: figmaWidth(574),
     rotate: 32.93,
+    phone: { x: "86%", y: "calc(8% - 5px)" },
   },
   {
     // Optical Panic (kırmızı): aşağı
@@ -66,6 +70,7 @@ export const HOME_GAME_LOGOS: readonly HomeGameLogoLayer[] = [
     top: figmaTop(130),
     width: figmaWidth(828),
     rotate: -36.15,
+    phone: { x: "100%", y: "calc(75% + 45px)" },
   },
   {
     // 3 — Gradient Guru: aşağı
@@ -77,6 +82,7 @@ export const HOME_GAME_LOGOS: readonly HomeGameLogoLayer[] = [
     top: figmaTop(610),
     width: figmaWidth(617),
     rotate: 45,
+    phone: { x: "20%", y: "calc(62% + 110px)" },
   },
   {
     // 4 — Untitled: aşağı
@@ -88,5 +94,6 @@ export const HOME_GAME_LOGOS: readonly HomeGameLogoLayer[] = [
     top: figmaTop(720),
     width: figmaWidth(472),
     rotate: -53.79,
+    phone: { x: "54%", y: "calc(72% + 57px)" },
   },
 ];

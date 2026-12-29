@@ -16,9 +16,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Artı Series 4 — Mini Kolleksiyon",
+  title: "Good Eye Club",
   description:
-    "On tasarım odaklı mini oyun — serbest seçim ya da kesintisiz maraton modunda oyna.",
+    "We built five games to test your eye and make our obsession your problem too.",
 };
 
 export default function RootLayout({

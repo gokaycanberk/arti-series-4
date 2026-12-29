@@ -160,8 +160,23 @@ async function readTop(limit: number) {
   });
 }
 
-export async function getTopScores(): Promise<ScoreboardEntry[]> {
-  return (await readTop(SCOREBOARD_SIZE)).map(({ entry }) => entry);
+/** Tablo bu süre bellekten verilir; art arda istek veritabanını yormaz */
+const TOP_CACHE_MS = 5000;
+let topCache: { at: number; entries: Promise<ScoreboardEntry[]> } | null = null;
+
+export function getTopScores(): Promise<ScoreboardEntry[]> {
+  if (topCache && Date.now() - topCache.at < TOP_CACHE_MS) {
+    return topCache.entries;
+  }
+  const entries = readTop(SCOREBOARD_SIZE).then((rows) =>
+    rows.map(({ entry }) => entry),
+  );
+  const cached = { at: Date.now(), entries };
+  topCache = cached;
+  entries.catch(() => {
+    if (topCache === cached) topCache = null;
+  });
+  return entries;
 }
 
 /**
@@ -192,6 +207,7 @@ export async function saveScore(
 
 export async function clearScores(): Promise<number> {
   const db = await openDb();
+  topCache = null;
   let removed = 0;
   for (;;) {
     const snapshot = await db.collection(COLLECTION).limit(DELETE_BATCH).get();

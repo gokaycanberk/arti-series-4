@@ -8,29 +8,16 @@ import {
   readSessionToken,
   saveScore,
 } from "@/lib/server/scoreboardStore";
+import { isRateLimited, readSmallJson, tooMany } from "@/lib/server/guard";
 import { ALWAYS_TEST } from "@/lib/testMode";
 
 /** 13 tur bundan kısa sürede bitirilemez (test modunda aranmaz) */
 const MIN_GAME_MS = 60_000;
 const MAX_GAME_MS = 6 * 60 * 60_000;
 
-/** Aynı adresten art arda gönderim sınırı — bellekte, adres saklanmaz */
-const RATE_WINDOW_MS = 10 * 60_000;
-const RATE_MAX = 30;
-const recentPosts = new Map<string, number[]>();
-
-function isRateLimited(request: Request): boolean {
-  const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
-  if (!ip) return false;
-  const now = Date.now();
-  if (recentPosts.size > 5000) recentPosts.clear();
-  const recent = (recentPosts.get(ip) ?? []).filter(
-    (at) => now - at < RATE_WINDOW_MS,
-  );
-  recent.push(now);
-  recentPosts.set(ip, recent);
-  return recent.length > RATE_MAX;
-}
+/** Aynı adresten 10 dakikada kaydedilebilecek puan ve denenebilecek şifre */
+const MAX_SAVES = 30;
+const KEY_ATTEMPTS = 10;
 
 function readEntry(body: Record<string, unknown>): ScoreboardEntry | null {
   const { hex, score, avatarSrc } = body;
@@ -70,7 +57,7 @@ export async function GET() {
 
 /** Oyun sonu puanı — yanıt, oyuncu eklenmeden önceki ilk 10 */
 export async function POST(request: Request) {
-  const body: unknown = await request.json().catch(() => null);
+  const body = await readSmallJson(request);
   if (!body || typeof body !== "object") {
     return Response.json({ error: "invalid" }, { status: 400 });
   }
@@ -90,9 +77,7 @@ export async function POST(request: Request) {
     ) {
       return Response.json({ error: "session" }, { status: 403 });
     }
-    if (!isTest && isRateLimited(request)) {
-      return Response.json({ error: "rate" }, { status: 429 });
-    }
+    if (!isTest && isRateLimited(request, "save", MAX_SAVES)) return tooMany();
     return Response.json({ entries: await saveScore(session, entry) });
   } catch (error) {
     return unavailable("save", error);
@@ -101,6 +86,7 @@ export async function POST(request: Request) {
 
 /** Test paneli CLEAR DB — yalnızca doğru şifreyle */
 export async function DELETE(request: Request) {
+  if (isRateLimited(request, "key", KEY_ATTEMPTS)) return tooMany();
   if (!isClearKey(request.headers.get("x-panel-key"))) {
     return Response.json({ error: "key" }, { status: 401 });
   }

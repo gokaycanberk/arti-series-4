@@ -39,7 +39,7 @@ export const HOME_GAME_LOGOS: readonly HomeGameLogoLayer[] = [
   {
     // 2 — Bezier Brain: sola çok kaçmış, sağa al
     id: "bezier-brain",
-    src: "/game_logos_1/bezier_brain_logo.png",
+    src: "/game_logos_1/web/bezier_brain_logo.png",
     alt: "Bezier Brain",
     depth: 14,
     left: figmaLeft(-60),
@@ -51,7 +51,7 @@ export const HOME_GAME_LOGOS: readonly HomeGameLogoLayer[] = [
   {
     // 1 — Retina Check: biraz aşağı
     id: "retina-check",
-    src: "/game_logos_1/retina_check_logo.png",
+    src: "/game_logos_1/web/retina_check_logo.png",
     alt: "Retina Check",
     depth: 16,
     left: figmaLeft(960 + 101),
@@ -63,7 +63,7 @@ export const HOME_GAME_LOGOS: readonly HomeGameLogoLayer[] = [
   {
     // Optical Panic (kırmızı): aşağı
     id: "optical-panic",
-    src: "/game_logos_1/optical_panic_logo.png",
+    src: "/game_logos_1/web/optical_panic_logo.png",
     alt: "Optical Panic",
     depth: 18,
     left: figmaLeft(Math.round((FIGMA_W * 2) / 3) + 111),
@@ -75,7 +75,7 @@ export const HOME_GAME_LOGOS: readonly HomeGameLogoLayer[] = [
   {
     // 3 — Gradient Guru: aşağı
     id: "gradient-guru",
-    src: "/game_logos_1/gradient_guru_logo.png",
+    src: "/game_logos_1/web/gradient_guru_logo.png",
     alt: "Gradient Guru",
     depth: 12,
     left: figmaLeft(Math.round((FIGMA_W * 1) / 12) + 72),
@@ -87,7 +87,7 @@ export const HOME_GAME_LOGOS: readonly HomeGameLogoLayer[] = [
   {
     // 4 — Untitled: aşağı
     id: "untitled",
-    src: "/game_logos_1/untitled1_logo.png",
+    src: "/game_logos_1/web/untitled1_logo.png",
     alt: "Untitled Project",
     depth: 15,
     left: figmaLeft(960 + 8),

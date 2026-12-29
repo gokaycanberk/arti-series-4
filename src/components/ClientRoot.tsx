@@ -4,6 +4,7 @@ import Script from "next/script";
 import type { PropsWithChildren } from "react";
 import { useEffect, useLayoutEffect } from "react";
 
+import { SoundToggle } from "@/components/SoundToggle";
 import { SiteMenuOverlay, SiteMenuProvider, SiteMenuToggle } from "@/components/site-menu";
 import { applySound, initSound } from "@/lib/sound";
 import { useGameStore } from "@/stores/gameStore";
@@ -28,6 +29,7 @@ export function ClientRoot({ children }: PropsWithChildren) {
         <main className="flex flex-1 flex-col overflow-x-clip">{children}</main>
       </div>
       <SiteMenuToggle />
+      <SoundToggle />
       <SiteMenuOverlay />
       <Script src="/goodeyeclub_sound.js" onReady={applySound} />
     </SiteMenuProvider>

@@ -1,5 +1,5 @@
 interface StudyoCreditProps {
-  /** Bilgisayardaki yeri — telefonda her sayfada altta, ortada */
+  /** Bilgisayardaki yeri — telefonda ana sayfada ortada, diğerlerinde sağda */
   desktop?: "home" | "game" | "hidden";
   /** Siyah zemin üstünde */
   light?: boolean;
@@ -13,7 +13,13 @@ const DESKTOP_CLASS = {
   hidden: "md:hidden",
 } as const;
 
-/** created by +Stüdyo — telefonda tek satır ortada, bilgisayarda sağ altta iki satır */
+/** İç sayfalarda sol altta ses düğmesi var, imza sağ kenara yaslanır */
+const PHONE_CLASS = {
+  home: "left-1/2 -translate-x-1/2 md:left-auto md:translate-x-0",
+  inner: "right-[var(--side-inset)]",
+} as const;
+
+/** created by +Stüdyo — telefonda tek satır, bilgisayarda sağ altta iki satır */
 export function StudyoCredit({
   desktop = "game",
   light = false,
@@ -22,10 +28,10 @@ export function StudyoCredit({
 }: StudyoCreditProps) {
   return (
     <div
-      className={`fixed bottom-6 left-1/2 z-60 flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap md:left-auto md:translate-x-0 md:flex-col md:items-end md:gap-0.5 ${DESKTOP_CLASS[desktop]} ${className}`}
+      className={`fixed bottom-6 z-60 flex items-center gap-1.5 whitespace-nowrap md:flex-col md:items-end md:gap-0.5 ${PHONE_CLASS[desktop === "home" ? "home" : "inner"]} ${DESKTOP_CLASS[desktop]} ${className}`}
       style={style}
     >
-      <span className="text-[9px] text-[#999]">created by</span>
+      <span className="text-[10px] text-[#999] md:text-[9px]">created by</span>
       <a
         href="https://studyo.co"
         target="_blank"
@@ -38,7 +44,7 @@ export function StudyoCredit({
           alt="+Stüdyo"
           width={53}
           height={13}
-          className={light ? "invert" : undefined}
+          className={`h-auto w-[60px] md:w-[53px] ${light ? "invert" : ""}`}
         />
       </a>
     </div>

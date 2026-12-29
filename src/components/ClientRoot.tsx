@@ -6,6 +6,7 @@ import { useEffect, useLayoutEffect } from "react";
 
 import { SoundToggle } from "@/components/SoundToggle";
 import { SiteMenuOverlay, SiteMenuProvider, SiteMenuToggle } from "@/components/site-menu";
+import { initAnalytics } from "@/lib/analytics";
 import { applySound, initSound } from "@/lib/sound";
 import { useGameStore } from "@/stores/gameStore";
 
@@ -22,6 +23,7 @@ export function ClientRoot({ children }: PropsWithChildren) {
   }, [hydrateNicknameFromStorage]);
 
   useEffect(() => initSound(), []);
+  useEffect(() => initAnalytics(), []);
 
   return (
     <SiteMenuProvider>

@@ -4,10 +4,12 @@ import gsap from "gsap";
 import { useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
+import { CookieConsent } from "@/components/CookieConsent";
 import FloatingLogos from "@/components/FloatingLogos";
 import XmasLogo from "@/components/intro/XmasLogo";
 import XmasSnow from "@/components/intro/XmasSnow";
 import { SHELL_LOGO_HEIGHT, SHELL_LOGO_TOP } from "@/lib/gameShellLayout";
+import { track } from "@/lib/analytics";
 import { useIsPhone } from "@/lib/useIsPhone";
 import { LOGO_ASPECT } from "@/components/intro/xmasIntroConfig";
 import PressButton from "@/components/PressButton";
@@ -337,13 +339,17 @@ export default function HomePage() {
           <div className="pointer-events-auto relative z-30">
             <PressButton
               label="CHALLENGE ACCEPTED?"
-              onClick={() => router.push("/onboarding")}
+              onClick={() => {
+                track("challenge_accepted");
+                router.push("/onboarding");
+              }}
               width={260}
               height={44}
             />
           </div>
         </div>
 
+        {introComplete && <CookieConsent />}
         <StudyoCredit desktop="home" className="site-chrome-credit" />
       </section>
     </div>

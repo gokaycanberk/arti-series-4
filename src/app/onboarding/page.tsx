@@ -25,6 +25,7 @@ import {
   fetchTopScores,
   submitScore,
 } from "@/lib/scoreboardClient";
+import { track } from "@/lib/analytics";
 import { isTestMode } from "@/lib/testMode";
 import { useTestMode } from "@/lib/useTestMode";
 import {
@@ -220,6 +221,7 @@ export default function OnboardingPage() {
 
   const handleTransitionComplete = () => {
     startScoreSession();
+    track("marathon_start");
     setPhase("game");
   };
 
@@ -230,6 +232,7 @@ export default function OnboardingPage() {
     if (!game) return;
 
     setCompletedRounds((prev) => prev + 1);
+    track("round_complete", { game: game.resetKey, round: attemptIndex + 1 });
 
     const repeats = getMarathonRepeats(gameIndex);
     const nextAttempt = attemptIndex + 1;
@@ -251,6 +254,7 @@ export default function OnboardingPage() {
 
     setPhase("results");
     useGameStore.getState().addMarathonScore(marathonScoreRef.current);
+    track("marathon_complete", { score: marathonScoreRef.current });
     loadBoard(marathonScoreRef.current, true);
   }, [gameIndex, attemptIndex, testRun, loadBoard]);
 
@@ -317,6 +321,7 @@ export default function OnboardingPage() {
   }, [phase, gameIndex, attemptIndex, jumpToRound, jumpToResults]);
 
   const handlePlayAgain = useCallback(() => {
+    track("play_again");
     if (MARATHON_DEV.startAtGame && !MARATHON_DEV.skipToResults) {
       setPhase("game");
       setGameIndex(devStartIndex);

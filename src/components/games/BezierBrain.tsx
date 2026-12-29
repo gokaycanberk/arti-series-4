@@ -6,6 +6,7 @@ import { GameDescBox } from "@/components/GameDescBox";
 import { GameIntroOverlay } from "@/components/GameIntroOverlay";
 import DoneKeycap from "@/components/DoneKeycap";
 import ScoreSideReveal from "@/components/games/ScoreSideReveal";
+import { IDLE_SCORE_RATIO } from "@/components/games/scoreUtils";
 import {
   GAME_REVEAL_STAGGER,
   introPendingPhase,
@@ -25,7 +26,7 @@ import {
 
 interface BezierBrainProps {
   gameKey: string;
-  /** Karakter seçimi: 0=S, 1=2, … */
+  /** Karakter seçimi: 0=2, 1=d, 2=S */
   sequenceIndex?: number;
   /** Intro kartı — yalnızca ilk etap (0). Varsayılan: sequenceIndex */
   attemptIndex?: number;
@@ -453,6 +454,36 @@ function averageMissPx(points: GamePoint[]): number {
   return total / moveable.length;
 }
 
+/** Bu kadar kayık başlayan nokta oyuncudan ilgi bekler (harf birimi) */
+const IDLE_OFFSET_MIN = 6;
+/** Bundan az oynayan nokta dokunulmamış sayılır */
+const IDLE_MOVE_MAX = 2;
+
+/**
+ * Kayık başlayan noktaların kaçıyla uğraşıldı? Hiçbiri → puanın yarısı, hepsi →
+ * tamamı; arası orantılı. Zaten doğru yerde duran noktalar hesaba katılmaz.
+ */
+function effortRatio(points: GamePoint[], start: GamePoint[]): number {
+  const wrong = points
+    .map((p, i) => ({ p, s: start[i] }))
+    .filter(
+      ({ p, s }) =>
+        s !== undefined &&
+        !p.fixed &&
+        Math.hypot(s.currentX - p.correctX, s.currentY - p.correctY) >
+          IDLE_OFFSET_MIN,
+    );
+  if (wrong.length === 0) return 1;
+  const handled = wrong.filter(
+    ({ p, s }) =>
+      Math.hypot(p.currentX - s!.currentX, p.currentY - s!.currentY) >
+      IDLE_MOVE_MAX,
+  );
+  return (
+    IDLE_SCORE_RATIO + (1 - IDLE_SCORE_RATIO) * (handled.length / wrong.length)
+  );
+}
+
 /** Piksel sapmasını köşegene göre normalize edip 0-100 puana çevir */
 function calculateScore(points: GamePoint[], diagonal: number): number {
   const moveable = points.filter((p) => !p.fixed);
@@ -507,6 +538,8 @@ export default function BezierBrain({
   const [doneExiting, setDoneExiting] = useState(false);
 
   const pointsRef = useRef<GamePoint[]>([]);
+  /** Turun başındaki dizilim */
+  const startPointsRef = useRef<GamePoint[]>([]);
   const dragIndexRef = useRef<number | null>(null);
   const captureTargetRef = useRef<Element | null>(null);
   const endedRef = useRef(false);
@@ -583,6 +616,7 @@ export default function BezierBrain({
       const synced = syncPointsPositions(path, total, scattered, frac);
 
       pointsRef.current = synced;
+      startPointsRef.current = synced;
       setPoints(synced);
       setPathReady(true);
 
@@ -673,7 +707,10 @@ export default function BezierBrain({
       character.gameViewBox.w,
       character.gameViewBox.h,
     );
-    const score100 = calculateScore(live, diagonal);
+    const score100 = Math.round(
+      calculateScore(live, diagonal) *
+        effortRatio(live, startPointsRef.current),
+    );
 
     pendingResultRef.current = {
       score: score100 * 10,

@@ -7,6 +7,12 @@ export function scoreFromDistance(distance: number): number {
   return Math.round(1000 * (1 - d / MAX_DISTANCE));
 }
 
+/**
+ * Oyuncu hiç uğraşmadan geçtiyse puanın bu kadarı kalır — harfi kendi hâline
+ * bırakmak ya da DONE'a hemen basmak yüksek puan getirmesin
+ */
+export const IDLE_SCORE_RATIO = 0.5;
+
 /** Optical Panic — artan her saniyenin ek puanı */
 const SPEED_BONUS_PER_SECOND = 10;
 /** Bu puanın altında hız bonusu yok — isabetsiz acele ödüllenmesin */
@@ -104,7 +110,7 @@ const SCORE_LABELS = {
   great: ["UNREAL!", "CRAZY!", "EPIC!", "WILD!", "INSANE!"],
   good: ["SMOOTH!", "CLEAN!", "SOLID!", "NICE!", "SWEET!"],
   ok: ["OK!", "FINE!", "FAIR!", "ALRIGHT!", "COOL!"],
-  bad: ["NOPE!", "OOPS!", "MISS!", "WHAT?", "REALLY?", "NAH!"],
+  bad: ["NOPE!", "OOPS!", "MISS!", "WHAT?", "REALLY?", "MEH!"],
 } as const;
 
 type ScoreTier = keyof typeof SCORE_LABELS;

@@ -1,4 +1,4 @@
-/** Bezier Brain — karakter varyasyonları (S, 2, …) */
+/** Bezier Brain — karakter varyasyonları (2, d, S) */
 
 export type BezierRail = "outer" | "inner";
 
@@ -101,25 +101,16 @@ const D_MOVABLE_POINTS: BezierPointDef[] = [
   { x: 215.55, y: 255.78, fixed: false, rail: "outer" },
   { x: 0.0, y: 417.24, fixed: false, rail: "outer" },
   { x: 74.31, y: 417.24, fixed: false, rail: "inner" },
-  { x: 357.35, y: 402.91, fixed: false, rail: "outer" },
-  { x: 357.35, y: 422.91, fixed: false, rail: "inner" },
+  // Figma'da burada iç içe iki nokta vardı; ayırt edilemediği için teke indi
+  { x: 357.35, y: 412.3, fixed: false, rail: "inner" },
   { x: 216.39, y: 577.52, fixed: false, rail: "outer" },
   { x: 206.39, y: 644.4, fixed: false, rail: "outer" },
 ];
 
 /* ─────────────────────────  Havuz  ───────────────────────── */
 
+/** Oyundaki sıra: 2 → d → S */
 export const BEZIER_CHARACTERS: readonly BezierCharacter[] = [
-  {
-    id: "S",
-    label: "S",
-    path: S_PATH,
-    gameViewBox: { w: 468, h: 640 },
-    viewBoxPad: 14,
-    pointsViewBox: { w: 226, h: 305 },
-    fixedCorners: S_FIXED_CORNERS,
-    movablePoints: S_MOVABLE_POINTS,
-  },
   {
     id: "2",
     label: "2",
@@ -139,6 +130,16 @@ export const BEZIER_CHARACTERS: readonly BezierCharacter[] = [
     pointsViewBox: { w: 433, h: 646 },
     fixedCorners: D_FIXED_CORNERS,
     movablePoints: D_MOVABLE_POINTS,
+  },
+  {
+    id: "S",
+    label: "S",
+    path: S_PATH,
+    gameViewBox: { w: 468, h: 640 },
+    viewBoxPad: 14,
+    pointsViewBox: { w: 226, h: 305 },
+    fixedCorners: S_FIXED_CORNERS,
+    movablePoints: S_MOVABLE_POINTS,
   },
 ];
 

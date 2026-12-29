@@ -16,7 +16,11 @@ import {
 } from "@/lib/gameShellLayout";
 import { GameIntroOverlay } from "@/components/GameIntroOverlay";
 import ScoreFlyPopup from "@/components/games/ScoreFlyPopup";
-import { scoreFromDistance, speedBonus } from "@/components/games/scoreUtils";
+import {
+  IDLE_SCORE_RATIO,
+  scoreFromDistance,
+  speedBonus,
+} from "@/components/games/scoreUtils";
 import {
   introPendingPhase,
   prepareGameContentHidden,
@@ -79,12 +83,14 @@ type HeldKey = "left" | "right" | "down";
 /** Siyah kutu — her turda sıradaki metin */
 const ROUND_NOTES = [
   "Yes, we think that's the right kerning.",
-  "Still got a problem with it?",
+  "Still got a problem with the kerning?",
   "Fill out the complaint form → info@artistudyo.com",
 ] as const;
 
 /** Tek dokunuş — ince ayar (px) */
 const STEP_SIZE = 2;
+/** Harf en az 60px kayık başlar; bundan az oynatan oyuncu uğraşmamış sayılır */
+const MIN_STEER_PX = 20;
 /** Yana basılı tutma: kısa bekleme, sonra giderek hızlanan kayma (px/s) */
 const SLIDE_DELAY = 0.16;
 const SLIDE_SPEED_MIN = 60;
@@ -157,6 +163,8 @@ export default function OpticalPanic({
   const fallingRef = useRef<HTMLDivElement>(null);
   const correctCharRef = useRef<HTMLDivElement>(null);
   const fallingXRef = useRef(0);
+  /** Düşüş başladığındaki yatay yer */
+  const startXRef = useRef(0);
   const animRef = useRef<gsap.core.Tween | null>(null);
   const descBoxRef = useRef<HTMLDivElement>(null);
   const gameBoardRef = useRef<HTMLDivElement>(null);
@@ -365,8 +373,13 @@ export default function OpticalPanic({
 
       const currentX = gsap.getProperty(fallingRef.current, "x") as number;
       const distance = Math.abs(typeof currentX === "number" ? currentX : 0);
-      const points = scoreFromDistance(distance);
-      const bonus = boostedRef.current ? speedBonus(points, secondsLeft) : 0;
+      const steered =
+        Math.abs(fallingXRef.current - startXRef.current) >= MIN_STEER_PX;
+      const points = Math.round(
+        scoreFromDistance(distance) * (steered ? 1 : IDLE_SCORE_RATIO),
+      );
+      const bonus =
+        steered && boostedRef.current ? speedBonus(points, secondsLeft) : 0;
 
       setTimeout(() => {
         if (correctCharRef.current) {
@@ -491,6 +504,7 @@ export default function OpticalPanic({
       gsap.set(el, { y: startY, x: fallingXRef.current, visibility: "visible" });
 
       slideBy(0);
+      startXRef.current = fallingXRef.current;
 
       animRef.current = gsap.to(el, {
         y: 0,

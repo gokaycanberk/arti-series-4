@@ -8,7 +8,7 @@ import {
   readSessionToken,
   saveScore,
 } from "@/lib/server/scoreboardStore";
-import { TEST_MODE } from "@/lib/testMode";
+import { ALWAYS_TEST } from "@/lib/testMode";
 
 /** 13 tur bundan kısa sürede bitirilemez (test modunda aranmaz) */
 const MIN_GAME_MS = 60_000;
@@ -46,6 +46,11 @@ function unavailable(action: string, error: unknown) {
   return Response.json({ error: "unavailable" }, { status: 503 });
 }
 
+/** Yerelde ya da test panelinin şifresiyle gelen istek */
+function isTestRequest(request: Request): boolean {
+  return ALWAYS_TEST || isClearKey(request.headers.get("x-panel-key"));
+}
+
 /** İlk 10 */
 export async function GET() {
   try {
@@ -73,6 +78,7 @@ export async function POST(request: Request) {
   const entry = readEntry(fields);
   if (!entry) return Response.json({ error: "invalid" }, { status: 400 });
 
+  const isTest = isTestRequest(request);
   try {
     const session = readSessionToken(fields.token);
     const age = session ? Date.now() - session.startedAt : -1;
@@ -80,11 +86,11 @@ export async function POST(request: Request) {
       !session ||
       age < 0 ||
       age > MAX_GAME_MS ||
-      (!TEST_MODE && age < MIN_GAME_MS)
+      (!isTest && age < MIN_GAME_MS)
     ) {
       return Response.json({ error: "session" }, { status: 403 });
     }
-    if (!TEST_MODE && isRateLimited(request)) {
+    if (!isTest && isRateLimited(request)) {
       return Response.json({ error: "rate" }, { status: 429 });
     }
     return Response.json({ entries: await saveScore(session, entry) });
@@ -93,10 +99,9 @@ export async function POST(request: Request) {
   }
 }
 
-/** Test paneli CLEAR DB — yalnızca test modunda ve doğru şifreyle */
+/** Test paneli CLEAR DB — yalnızca doğru şifreyle */
 export async function DELETE(request: Request) {
-  if (!TEST_MODE) return Response.json({ error: "off" }, { status: 404 });
-  if (!isClearKey(request.headers.get("x-clear-key"))) {
+  if (!isClearKey(request.headers.get("x-panel-key"))) {
     return Response.json({ error: "key" }, { status: 401 });
   }
   try {

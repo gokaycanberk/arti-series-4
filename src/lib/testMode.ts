@@ -1,11 +1,37 @@
-/** YAYINDAN ÖNCE false YAP — test paneli canlı adreste de görünür */
-const TEST_ON_LIVE: boolean = true;
+/**
+ * Test modu — yerelde her zaman açık. Canlıda kapalı: /onboarding#panel
+ * adresinde doğru şifre girilince yalnızca o sekmede açılır.
+ */
+export const ALWAYS_TEST = process.env.NODE_ENV === "development";
 
-/** Test modu — yerelde her zaman açık */
-export const TEST_MODE =
-  TEST_ON_LIVE ||
-  process.env.NODE_ENV === "development" ||
-  process.env.NEXT_PUBLIC_TEST_MODE === "1";
+const PANEL_KEY = "gec-panel-key";
+const MODE_EVENT = "gec-test-mode";
+
+/** Sunucunun doğruladığı şifre; panel açık değilse null */
+export function getPanelKey(): string | null {
+  return window.sessionStorage.getItem(PANEL_KEY);
+}
+
+export function isTestMode(): boolean {
+  return ALWAYS_TEST || getPanelKey() !== null;
+}
+
+export function onTestModeChange(onChange: () => void) {
+  window.addEventListener(MODE_EVENT, onChange);
+  return () => window.removeEventListener(MODE_EVENT, onChange);
+}
+
+/** Şifre doğruysa test modunu açar */
+export async function unlockTestMode(key: string): Promise<boolean> {
+  const response = await fetch("/api/panel", {
+    method: "POST",
+    headers: { "x-panel-key": encodeURIComponent(key) },
+  }).catch(() => null);
+  if (!response?.ok) return false;
+  window.sessionStorage.setItem(PANEL_KEY, key);
+  window.dispatchEvent(new Event(MODE_EVENT));
+  return true;
+}
 
 const FINISH_EVENT = "gec-test-finish-round";
 const AUTO_PLAY_KEY = "gec-test-auto-play";
@@ -16,8 +42,11 @@ export function requestFinishRound() {
 }
 
 export function onFinishRound(handler: () => void) {
-  window.addEventListener(FINISH_EVENT, handler);
-  return () => window.removeEventListener(FINISH_EVENT, handler);
+  const listener = () => {
+    if (isTestMode()) handler();
+  };
+  window.addEventListener(FINISH_EVENT, listener);
+  return () => window.removeEventListener(FINISH_EVENT, listener);
 }
 
 const PREVIEW_EVENT = "gec-test-preview-score";
@@ -35,7 +64,7 @@ export function onPreviewScore(handler: (points: number) => void) {
 
 /** Açıksa oyun giriş kartındaki PLAY! beklenmeden geçilir */
 export function getTestAutoPlay(): boolean {
-  return TEST_MODE && window.sessionStorage.getItem(AUTO_PLAY_KEY) === "1";
+  return isTestMode() && window.sessionStorage.getItem(AUTO_PLAY_KEY) === "1";
 }
 
 export function setTestAutoPlay(enabled: boolean) {

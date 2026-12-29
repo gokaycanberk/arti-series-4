@@ -1,0 +1,12 @@
+.git
+.next
+node_modules
+.env*
+.vercel
+.firebase
+.claude
+.DS_Store
+*.log
+*.pem
+next-env.d.ts
+*.tsbuildinfo

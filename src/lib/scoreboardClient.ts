@@ -1,4 +1,5 @@
 import type { ScoreboardEntry, ScoreSubmission } from "@/lib/scoreboard";
+import { getPanelKey } from "@/lib/testMode";
 
 /** Tarayıcı tarafı — /api/scoreboard çağrıları */
 
@@ -27,6 +28,11 @@ export async function fetchScoreSession(): Promise<string> {
   return token;
 }
 
+/** Test paneli açıksa isteğe şifresi eklenir */
+function panelHeaders(key = getPanelKey()): Record<string, string> {
+  return key ? { "x-panel-key": encodeURIComponent(key) } : {};
+}
+
 /** Puanı kaydeder; oyuncudan önceki ilk 10 döner. Bir kez yeniden dener. */
 export async function submitScore(
   submission: ScoreSubmission,
@@ -34,7 +40,7 @@ export async function submitScore(
   const send = () =>
     call<{ entries: ScoreboardEntry[] }>("/api/scoreboard", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...panelHeaders() },
       body: JSON.stringify(submission),
     });
   const { entries } = await send().catch(send);
@@ -45,7 +51,7 @@ export async function submitScore(
 export async function clearScoreboard(key: string): Promise<number | null> {
   const response = await fetch("/api/scoreboard", {
     method: "DELETE",
-    headers: { "x-clear-key": key },
+    headers: panelHeaders(key),
   });
   if (response.status === 401) return null;
   if (!response.ok) throw new Error(String(response.status));

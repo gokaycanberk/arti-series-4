@@ -25,7 +25,7 @@ import {
   fetchTopScores,
   submitScore,
 } from "@/lib/scoreboardClient";
-import { TEST_MODE } from "@/lib/testMode";
+import { useTestMode } from "@/lib/useTestMode";
 import {
   pickGradientGuruSession,
   type GradientGuruRound,
@@ -122,6 +122,7 @@ function getInitialPhase(): Phase {
 }
 
 export default function OnboardingPage() {
+  const testMode = useTestMode();
   const lastGameIndex = MARATHON_GAMES.length - 1;
   const devStartIndex = MARATHON_DEV.skipToResults
     ? lastGameIndex
@@ -284,7 +285,7 @@ export default function OnboardingPage() {
 
   // Test modu — ?game=bezier-brain&round=2 veya ?game=results
   useEffect(() => {
-    if (!TEST_MODE) return;
+    if (!testMode) return;
     if (!testUrlRead) {
       testUrlRead = true;
       const params = new URLSearchParams(window.location.search);
@@ -308,7 +309,7 @@ export default function OnboardingPage() {
     } else if (window.location.search) {
       window.history.replaceState(null, "", window.location.pathname);
     }
-  }, [phase, gameIndex, attemptIndex, jumpToRound, jumpToResults]);
+  }, [testMode, phase, gameIndex, attemptIndex, jumpToRound, jumpToResults]);
 
   const handlePlayAgain = useCallback(() => {
     if (MARATHON_DEV.startAtGame && !MARATHON_DEV.skipToResults) {
@@ -434,7 +435,7 @@ export default function OnboardingPage() {
         />
       )}
 
-      {TEST_MODE && (
+      {testMode && (
         <TestPanel
           games={TEST_GAMES}
           current={phase === "game" ? { gameIndex, attemptIndex } : null}

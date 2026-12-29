@@ -141,7 +141,9 @@ export function readSessionToken(token: unknown): ScoreSession | null {
 
 export function isClearKey(value: string | null): boolean {
   const expected = process.env.SCOREBOARD_CLEAR_KEY;
-  return Boolean(expected && value && safeEqual(value, expected));
+  return Boolean(
+    expected && value && safeEqual(value, encodeURIComponent(expected)),
+  );
 }
 
 /* ─── Kayıtlar ─── */

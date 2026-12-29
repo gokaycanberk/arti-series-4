@@ -30,7 +30,7 @@ import {
 } from "@/lib/gameShellLayout";
 import { MARATHON_TOTAL_STEPS } from "@/lib/marathon";
 import { MARATHON_SCORE_DIGIT_COUNT } from "@/lib/scoreRing";
-import { TEST_MODE, onFinishRound, onPreviewScore } from "@/lib/testMode";
+import { onFinishRound, onPreviewScore } from "@/lib/testMode";
 import { useIsPhone } from "@/lib/useIsPhone";
 import { useSiteMenuOptional } from "@/components/site-menu";
 import { useGameStore } from "@/stores/gameStore";
@@ -116,13 +116,12 @@ export function GameShell({
 
   // Test modu — "Süreyi bitir"
   useEffect(() => {
-    if (!TEST_MODE || !isPlaying) return;
+    if (!isPlaying) return;
     return onFinishRound(() => setTimeLeft(0));
   }, [isPlaying]);
 
   // Test modu — "Puan animasyonu oynat": haneler döner, sonra eski puana iner
   useEffect(() => {
-    if (!TEST_MODE) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const off = onPreviewScore((points) => {
       setPreviewPoints(points);

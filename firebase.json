@@ -1,4 +1,19 @@
 {
+  "hosting": {
+    "public": "public",
+    "ignore": [
+      "**/.*"
+    ],
+    "rewrites": [
+      {
+        "source": "**",
+        "run": {
+          "serviceId": "good-eye-club",
+          "region": "europe-west3"
+        }
+      }
+    ]
+  },
   "firestore": {
     "rules": "firestore.rules"
   },

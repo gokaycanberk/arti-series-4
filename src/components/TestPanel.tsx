@@ -8,6 +8,7 @@ import { MARATHON_MAX_SCORE } from "@/lib/scoreRing";
 import { clearScoreboard } from "@/lib/scoreboardClient";
 import { isMuted, onMuteChange, setMuted } from "@/lib/sound";
 import {
+  getPanelKey,
   getTestAutoPlay,
   previewScore,
   requestFinishRound,
@@ -76,6 +77,7 @@ function ClearDbButton({ onCleared }: { onCleared: () => void }) {
       return;
     }
     const key =
+      getPanelKey() ??
       window.sessionStorage.getItem(CLEAR_KEY_STORAGE) ??
       window.prompt("CLEAR DB şifresi");
     if (!key) {

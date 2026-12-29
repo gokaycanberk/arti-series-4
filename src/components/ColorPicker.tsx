@@ -641,6 +641,8 @@ export default function ColorPicker({
             width: `${280 + 66 * 2}px`,
             height: `${280 + 66 * 2}px`,
             border: PICKER_STROKE,
+            // Renk noktası sürüklenirken sayfa kaymasın
+            touchAction: "none",
           }}
         >
           <div className="relative">

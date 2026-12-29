@@ -178,7 +178,6 @@ export default function OpticalPanic({
   const heldRef = useRef(new Map<HeldKey, number>());
   /** Bu turda aşağı ok kullanıldı mı — hız bonusu yalnızca o zaman */
   const boostedRef = useRef(false);
-  const slideRangeRef = useRef({ min: -Infinity, max: Infinity });
   const timeLeftRef = useRef(timeLeft);
   const isMenuPausedRef = useRef(false);
   const menu = useSiteMenuOptional();
@@ -461,11 +460,15 @@ export default function OpticalPanic({
   }, [phase, landed, round, getFallStartY]);
 
   const slideBy = useCallback((dx: number) => {
-    if (!fallingRef.current) return;
-    const { min, max } = slideRangeRef.current;
+    const word = wordTextRef.current;
+    const gap = word?.children[currentWord.missingIndex];
+    if (!fallingRef.current || !word || !(gap instanceof HTMLElement)) return;
+    // Harf kelimenin iki ucundan dışarı kaçamaz
+    const min = -gap.offsetLeft;
+    const max = word.offsetWidth - gap.offsetLeft - gap.offsetWidth;
     fallingXRef.current = gsap.utils.clamp(min, max, fallingXRef.current + dx);
     gsap.set(fallingRef.current, { x: fallingXRef.current });
-  }, []);
+  }, [currentWord.missingIndex]);
 
   useEffect(() => {
     if (phase !== "playing" || !isPlaying || landed) return;
@@ -487,16 +490,7 @@ export default function OpticalPanic({
       alignBaseline();
       gsap.set(el, { y: startY, x: fallingXRef.current, visibility: "visible" });
 
-      // Harf hızlanınca ekrandan çıkmasın
-      const glyph = el.children[currentWord.missingIndex];
-      if (glyph) {
-        const rect = glyph.getBoundingClientRect();
-        slideRangeRef.current = {
-          min: fallingXRef.current - rect.left,
-          max: fallingXRef.current + window.innerWidth - rect.right,
-        };
-        slideBy(0);
-      }
+      slideBy(0);
 
       animRef.current = gsap.to(el, {
         y: 0,
@@ -778,6 +772,8 @@ export default function OpticalPanic({
     <div
       ref={containerRef}
       className="absolute inset-0 overflow-visible select-none"
+      // Oklara hızlı basınca telefon sayfayı büyütmesin
+      style={{ touchAction: "manipulation" }}
     >
       <GameIntroOverlay
         ref={introCardRef}

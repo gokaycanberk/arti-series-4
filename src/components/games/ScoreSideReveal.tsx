@@ -96,6 +96,32 @@ function readScoreTarget(targetId: string): Point | null {
   return { x: r.left + r.width * 0.5, y: r.top + r.height * 0.5 };
 }
 
+/**
+ * Yazıyı kutusunda görünen mürekkebine göre ortalar: fontun satır payı ve
+ * harflerin yan boşlukları simetrik değil, kendi hâlinde yazı kayık durur.
+ */
+function centerInk(box: HTMLElement | null, retry = true) {
+  const text = box?.firstElementChild;
+  const pen = document.createElement("canvas").getContext("2d");
+  if (!box || !(text instanceof HTMLElement) || !pen) return;
+  const { fontWeight, fontFamily } = getComputedStyle(box);
+  // 100px'te ölç, em olarak yaz — ekran boyu değişince de doğru kalır
+  const font = `${fontWeight} 100px ${fontFamily}`;
+  if (retry && !document.fonts.check(font)) {
+    // İlk puanda font henüz inmemiş olabilir; etiket görünmeden yetişir
+    void document.fonts.load(font).then(() => centerInk(box, false));
+    return;
+  }
+  pen.font = font;
+  const ink = pen.measureText(text.textContent ?? "");
+  const capHeight = pen.measureText("H").actualBoundingBoxAscent;
+  const dx =
+    (ink.width - ink.actualBoundingBoxRight + ink.actualBoundingBoxLeft) / 2;
+  const dy =
+    (capHeight - ink.fontBoundingBoxAscent + ink.fontBoundingBoxDescent) / 2;
+  text.style.transform = `translate(${dx / 100}em, ${dy / 100}em)`;
+}
+
 function setCenter(el: HTMLElement, x: number, y: number) {
   gsap.set(el, { x, y, xPercent: -50, yPercent: -50 });
 }
@@ -150,6 +176,9 @@ export default function ScoreSideReveal({
     const bonusEl = bonusRef.current;
     const firstLayer = layerRefs.current[0];
     if (!root || !firstLayer) return;
+
+    centerInk(labelEl);
+    centerInk(bonusEl);
 
     const flight = SCORE_FLIGHTS[resolveScorePlacement(placement)];
     const unit = parseFloat(getComputedStyle(firstLayer).fontSize) / FIGMA_FONT_PX;
@@ -503,7 +532,7 @@ export default function ScoreSideReveal({
             zIndex: SCORE_STACK_LAYERS + 2,
           }}
         >
-          {label}
+          <span className="block">{label}</span>
         </div>
       )}
 
@@ -522,7 +551,7 @@ export default function ScoreSideReveal({
             zIndex: SCORE_STACK_LAYERS + 3,
           }}
         >
-          {bonusLabel}
+          <span className="block">{bonusLabel}</span>
         </div>
       )}
     </div>

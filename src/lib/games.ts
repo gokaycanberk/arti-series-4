@@ -14,7 +14,7 @@ export const GAMES = [
     name: "OPTICAL PANIC",
     category: "typography",
     description:
-      "Use the arrow keys to guide the falling letter into the right spot and let's see how type nerd you really are.",
+      "Use the arrow keys to guide the falling letter into place and pray your optical kerning survives the chaos.",
     duration: OPTICAL_PANIC_FALL_SECONDS,
     difficulty: "hard",
     order: 1,

@@ -16,7 +16,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Good Eye Club",
+  title: "Good Eye Club by Artı Stüdyo",
   description:
     "We built five games to test your eye and make our obsession your problem too.",
 };

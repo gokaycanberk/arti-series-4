@@ -329,7 +329,7 @@ export default function HomePage() {
 
         {/* z-index verme: buton (z-30) logoların (z-20) üstünde kalmalı */}
         <div className="pointer-events-none relative mx-auto flex min-h-[calc(100vh-12rem)] max-w-[500px] flex-col items-center justify-center gap-10 pt-16 text-center">
-          <p className="text-sm leading-relaxed text-[#1A1A1A] md:text-base md:leading-[1.6]">
+          <p className="font-planc text-sm font-[450] leading-relaxed text-[#1A1A1A] md:text-base md:leading-[1.6]">
             {HOME_TEXT}
           </p>
 

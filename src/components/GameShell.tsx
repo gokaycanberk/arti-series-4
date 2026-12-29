@@ -437,13 +437,7 @@ export function GameShell({
       </div>
 
       {/* Footer */}
-      <StudyoCredit
-        className={gameHidden ? "" : "site-chrome-credit"}
-        style={{
-          opacity: introActive && !isPhone ? 0 : 1,
-          transition: "opacity 0.4s ease",
-        }}
-      />
+      {!gameHidden && <StudyoCredit className="site-chrome-credit" />}
     </div>
   );
 }

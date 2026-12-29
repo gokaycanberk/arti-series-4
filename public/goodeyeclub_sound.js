@@ -146,7 +146,14 @@ function play(k,o){
   item.stop=function(){var t=ctx.currentTime;g.gain.cancelScheduledValues(t);g.gain.setTargetAtTime(0,t,0.035);if(src)try{src.stop(t+0.2);}catch(e){}};
   return item.stop;
 }
-function startMusic(){if(music||!cfg.musicOn||!buf.music||ctx.state!=='running')return;music=ctx.createBufferSource();music.buffer=buf.music;music.loop=true;music.connect(duckBus);music.start();}
+function startMusic(){if(music||!cfg.musicOn||!buf.music||ctx.state!=='running')return;music=ctx.createBufferSource();music.buffer=buf.music;music.loop=true;music.connect(duckBus);
+  var from=musicAt();music.start(0,from);musicZero=ctx.currentTime-from;}
+/* siteye eklenirken: sayfa ba\u015ftan y\u00fcklense de m\u00fczik kald\u0131\u011f\u0131 yerden s\u00fcrer */
+var MUSICAT='gecMusicAt',musicZero=0;
+function musicAt(){try{var s=+sessionStorage.getItem(MUSICAT);return s>0?s%buf.music.duration:0;}catch(e){return 0;}}
+window.addEventListener('pagehide',function(){if(music)try{sessionStorage.setItem(MUSICAT,(ctx.currentTime-musicZero)%buf.music.duration);}catch(e){}});
+/* taray\u0131c\u0131 izin veriyorsa ilk dokunu\u015fu beklemeden devam eder */
+ready.then(function(){if(musicAt()>0)startMusic();});
 function stopMusic(){if(music){music.stop();music=null;}}
 var welcomed=false;
 function unlock(){(ctx.state==='running'?Promise.resolve():ctx.resume()).then(function(){return ready;}).then(startMusic).then(function(){if(!welcomed&&location.pathname==='/'){welcomed=true;play('welcome');}});}

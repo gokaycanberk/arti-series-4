@@ -1,6 +1,6 @@
 interface StudyoCreditProps {
   /** Bilgisayardaki yeri — telefonda ana sayfada ortada, diğerlerinde sağda */
-  desktop?: "home" | "game" | "hidden";
+  desktop?: "home" | "game";
   /** Siyah zemin üstünde */
   light?: boolean;
   className?: string;
@@ -10,7 +10,6 @@ interface StudyoCreditProps {
 const DESKTOP_CLASS = {
   home: "md:bottom-6 md:right-6",
   game: "md:bottom-4 md:right-[var(--side-inset)]",
-  hidden: "md:hidden",
 } as const;
 
 /** İç sayfalarda sol altta ses düğmesi var, imza sağ kenara yaslanır */
@@ -31,9 +30,9 @@ export function StudyoCredit({
       className={`fixed bottom-6 z-60 flex items-center gap-1.5 whitespace-nowrap md:flex-col md:items-end md:gap-0.5 ${PHONE_CLASS[desktop === "home" ? "home" : "inner"]} ${DESKTOP_CLASS[desktop]} ${className}`}
       style={style}
     >
-      <span className="text-[10px] text-[#999] md:text-[9px]">created by</span>
+      <span className="font-planc text-[10px] font-[450] text-[#999] md:text-[9px]">created by</span>
       <a
-        href="https://studyo.co"
+        href="https://www.artistudyo.com"
         target="_blank"
         rel="noopener noreferrer"
         aria-label="+Stüdyo"

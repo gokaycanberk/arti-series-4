@@ -80,6 +80,10 @@ function readPhoneKeyW(): number {
 
 type HeldKey = "left" | "right" | "down";
 
+/** Giriş kartı ve oyun içi kutu aynı metni gösterir */
+const DESC_TEXT =
+  "Use the arrow keys to guide the falling letter into place and pray your optical kerning survives the chaos.";
+
 /** Siyah kutu — her turda sıradaki metin */
 const ROUND_NOTES = [
   "Yes, we think that's the right kerning.",
@@ -792,7 +796,7 @@ export default function OpticalPanic({
       <GameIntroOverlay
         ref={introCardRef}
         gameId="optical-panic"
-        description="Use the arrow keys to guide the falling letter into the right spot and pray your optical kerning survives the chaos."
+        description={DESC_TEXT}
         playEnabled={introPlayEnabled}
         playPressed={introPlayPressed}
         onPlay={handleIntroPlay}
@@ -821,8 +825,7 @@ export default function OpticalPanic({
           gameId="optical-panic"
           style={{ position: "relative", top: "auto", left: "auto" }}
         >
-          Use the arrow keys to guide the falling letter into the right spot and
-          let&apos;s see how type nerd you really are.
+          {DESC_TEXT}
         </GameDescBox>
 
         {isPhone ? null : controls}

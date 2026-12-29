@@ -659,13 +659,10 @@ export function MarathonResults({
         </div>
       </div>
 
-      {night && (
-        <StudyoCredit
-          desktop="hidden"
-          light
-          className="credit-fade-in site-chrome-credit"
-        />
-      )}
+      <StudyoCredit
+        light={night}
+        className="credit-fade-in site-chrome-credit"
+      />
     </div>
   );
 }

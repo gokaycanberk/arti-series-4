@@ -102,6 +102,12 @@ const TEST_GAMES = MARATHON_GAMES.map((game, i) => ({
   rounds: getMarathonRepeats(i),
 }));
 
+/**
+ * Adres yalnızca sayfa ilk yüklenince okunur; ana sayfadan yeni oyuna girerken
+ * Next önceki oyunun adresini getirebiliyor, oyun oradan açılmasın
+ */
+let testUrlRead = false;
+
 /** Test modunda bulunulan yer adreste durur; sayfa yenilenince aynı tura dönülür */
 function writeTestUrl(game: string, round?: number) {
   const params = new URLSearchParams({ game });
@@ -277,11 +283,10 @@ export default function OnboardingPage() {
   }, [gameIndex, attemptIndex, jumpToRound, jumpToResults]);
 
   // Test modu — ?game=bezier-brain&round=2 veya ?game=results
-  const testUrlReadRef = useRef(false);
   useEffect(() => {
     if (!TEST_MODE) return;
-    if (!testUrlReadRef.current) {
-      testUrlReadRef.current = true;
+    if (!testUrlRead) {
+      testUrlRead = true;
       const params = new URLSearchParams(window.location.search);
       const id = params.get("game");
       const index = TEST_GAMES.findIndex((game) => game.id === id);

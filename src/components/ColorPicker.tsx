@@ -717,7 +717,7 @@ export default function ColorPicker({
         </div>
       </div>
 
-      <StudyoCredit desktop="hidden" className="site-chrome-credit" />
+      <StudyoCredit className="site-chrome-credit" />
     </>
   );
 }

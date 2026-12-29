@@ -312,7 +312,7 @@ function scan(){
     reelVal=val;
   }
   if(!/game=/.test(location.search))reelVal=null;
-  if(!onResults()&&(fanDone||boardDone)){fanDone=boardDone=false;last.fanfare=last.board=0;last.levelup=0;stopKeys(/^(fanfare|board|levelup)$/);}
+  if(!onResults()&&!f.fanfare&&(fanDone||boardDone)){fanDone=boardDone=false;last.fanfare=last.board=0;last.levelup=0;stopKeys(/^(fanfare|board|levelup)$/);}
   if(timer!==lastTimer&&timer&&lastTimer&&inGame()){if(/^00:0[1-5]$/.test(timer))play('tick');else if(timer==='00:00')play('timeup');}
   lastTimer=timer;
   if(!/game=/.test(location.search)&&/onboarding/.test(location.pathname)&&hex&&lastHex&&hex!==lastHex&&now-lastColor>70){lastColor=now;play('color',{rate:0.7+parseInt(hex.slice(1,3),16)/255});}

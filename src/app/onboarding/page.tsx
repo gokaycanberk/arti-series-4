@@ -25,6 +25,7 @@ import {
   fetchTopScores,
   submitScore,
 } from "@/lib/scoreboardClient";
+import { isTestMode } from "@/lib/testMode";
 import { useTestMode } from "@/lib/useTestMode";
 import {
   pickGradientGuruSession,
@@ -108,8 +109,12 @@ const TEST_GAMES = MARATHON_GAMES.map((game, i) => ({
  */
 let testUrlRead = false;
 
-/** Test modunda bulunulan yer adreste durur; sayfa yenilenince aynı tura dönülür */
-function writeTestUrl(game: string, round?: number) {
+/**
+ * Bulunulan yer adreste durur. HERKES İÇİN GEREKLİ: ses dosyası
+ * (goodeyeclub_sound.js) hangi ekranda olduğunu buradan anlar; yazılmazsa
+ * oyun içi sesler susar. Adresten tura dönmek yalnızca test modunda çalışır.
+ */
+function writeGameUrl(game: string, round?: number) {
   const params = new URLSearchParams({ game });
   if (round) params.set("round", String(round));
   window.history.replaceState(null, "", `?${params}`);
@@ -285,9 +290,9 @@ export default function OnboardingPage() {
 
   // Test modu — ?game=bezier-brain&round=2 veya ?game=results
   useEffect(() => {
-    if (!testMode) return;
-    if (!testUrlRead) {
-      testUrlRead = true;
+    const readUrl = !testUrlRead && isTestMode();
+    testUrlRead = true;
+    if (readUrl) {
       const params = new URLSearchParams(window.location.search);
       const id = params.get("game");
       const index = TEST_GAMES.findIndex((game) => game.id === id);
@@ -303,13 +308,13 @@ export default function OnboardingPage() {
       }
     }
     if (phase === "game") {
-      writeTestUrl(TEST_GAMES[gameIndex]!.id, attemptIndex + 1);
+      writeGameUrl(TEST_GAMES[gameIndex]!.id, attemptIndex + 1);
     } else if (phase === "results") {
-      writeTestUrl("results");
+      writeGameUrl("results");
     } else if (window.location.search) {
       window.history.replaceState(null, "", window.location.pathname);
     }
-  }, [testMode, phase, gameIndex, attemptIndex, jumpToRound, jumpToResults]);
+  }, [phase, gameIndex, attemptIndex, jumpToRound, jumpToResults]);
 
   const handlePlayAgain = useCallback(() => {
     if (MARATHON_DEV.startAtGame && !MARATHON_DEV.skipToResults) {

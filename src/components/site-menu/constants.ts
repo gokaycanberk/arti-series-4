@@ -64,11 +64,6 @@ export const WHY_BRACKET_SIZE = 67;
 export const WHY_PLUS_HOLD = 0.6;
 /** Açılış ve kapanış aynı hız */
 export const WHY_PANEL_DURATION = 1.1;
-/** WHY metninde bağlantı verilen ad */
-export const WHY_LINK = {
-  text: "Artı Stüdyo",
-  href: "https://www.artistudyo.com",
-} as const;
 export const WHY_TEXT =
   "Because we wanted a little game to play ourselves. Then it got slightly out of hand. Now it’s our New Year’s gift to you: five graphic design games, since our beloved Artı Stüdyo turns five in 2027.\n\nWe spend our days on things “normal” people never notice: the space between two letters or an anchor point just off its curve… Good Eye Club is our playground for exactly that. No brief, no client, no revisions. Just a lil’ something to say Happy New Year to all our fellow nitpickers.";
 

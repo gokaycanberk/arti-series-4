@@ -129,6 +129,30 @@ function hslToHex(h: number, s: number, l: number): string {
   return `#${f(0)}${f(8)}${f(4)}`.toUpperCase();
 }
 
+/** Merkeze bu kadar yakın seçim (yarıçapın %'si) tam beyazdır */
+const WHITE_CENTER_PCT = 4;
+
+/**
+ * Çarkın o noktasında görünen renk — drawColorWheel'deki geçişin aynısı:
+ * merkez beyaz → yarı yol açık ton → kenar tam renk.
+ */
+function wheelHex(h: number, s: number): string {
+  if (s <= WHITE_CENTER_PCT) return "#FFFFFF";
+  const mid = hslToHex(h, 70, 70);
+  const [from, to, t] =
+    s < 50
+      ? ["#ffffff", mid, s / 50]
+      : [mid, hslToHex(h, 100, 50), (s - 50) / 50];
+  const channel = (hex: string, i: number) => parseInt(hex.slice(i, i + 2), 16);
+  return `#${[1, 3, 5]
+    .map((i) =>
+      Math.round(channel(from, i) + (channel(to, i) - channel(from, i)) * t)
+        .toString(16)
+        .padStart(2, "0"),
+    )
+    .join("")}`.toUpperCase();
+}
+
 function getContrastColor(hex: string): string {
   const r = Number.parseInt(hex.slice(1, 3), 16);
   const g = Number.parseInt(hex.slice(3, 5), 16);
@@ -254,7 +278,7 @@ export default function ColorPicker({
 
     const h = Math.floor(Math.random() * 360);
     const s = 50 + Math.floor(Math.random() * 50);
-    const hex = hslToHex(h, s, 50);
+    const hex = wheelHex(h, s);
     const angle = (h * Math.PI) / 180;
     const dist = (s / 100) * WHEEL_RADIUS;
 
@@ -366,7 +390,7 @@ export default function ColorPicker({
       const angle = (Math.atan2(y, x) * 180) / Math.PI + 360;
       const sat = Math.round((dist / maxDist) * 100);
       const hue = Math.round(angle % 360);
-      const hex = hslToHex(hue, sat, 50);
+      const hex = wheelHex(hue, sat);
 
       setSelectedColor({ hex, h: hue, s: sat });
       setIndicatorPos({

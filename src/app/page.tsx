@@ -11,6 +11,7 @@ import { SHELL_LOGO_HEIGHT, SHELL_LOGO_TOP } from "@/lib/gameShellLayout";
 import { useIsPhone } from "@/lib/useIsPhone";
 import { LOGO_ASPECT } from "@/components/intro/xmasIntroConfig";
 import PressButton from "@/components/PressButton";
+import { StudioText } from "@/components/StudioText";
 import { StudyoCredit } from "@/components/StudyoCredit";
 
 const HOME_TEXT =
@@ -329,8 +330,8 @@ export default function HomePage() {
 
         {/* z-index verme: buton (z-30) logoların (z-20) üstünde kalmalı */}
         <div className="pointer-events-none relative mx-auto flex min-h-[calc(100vh-12rem)] max-w-[500px] flex-col items-center justify-center gap-10 pt-16 text-center">
-          <p className="font-planc text-sm font-[450] leading-relaxed text-[#1A1A1A] md:text-base md:leading-[1.6]">
-            {HOME_TEXT}
+          <p className="font-planc [&_a]:pointer-events-auto text-sm font-[450] leading-relaxed text-[#1A1A1A] md:text-base md:leading-[1.6]">
+            <StudioText text={HOME_TEXT} />
           </p>
 
           <div className="pointer-events-auto relative z-30">

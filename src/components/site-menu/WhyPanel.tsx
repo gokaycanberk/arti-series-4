@@ -9,6 +9,7 @@ import {
   useSyncExternalStore,
 } from "react";
 
+import { StudioText } from "@/components/StudioText";
 import { sideInsetPx } from "@/lib/gameShellLayout";
 
 import {
@@ -20,14 +21,11 @@ import {
   WHY_BOX_H,
   WHY_BOX_W,
   WHY_BRACKET_SIZE,
-  WHY_LINK,
   WHY_PANEL_DURATION,
   WHY_PLUS_HOLD,
   WHY_TEXT,
 } from "./constants";
 import { useSiteMenu } from "./SiteMenuContext";
-
-const [beforeLink, afterLink] = WHY_TEXT.split(WHY_LINK.text);
 
 /** Dar ekranda (telefon, dikey tablet) kutu dikleşir, metin kutuyu doldurur */
 const NARROW_MAX_W = 1024;
@@ -451,16 +449,7 @@ export function WhyPanel() {
               className="why-panel-content whitespace-pre-wrap"
               style={{ width: boxSize.textW, fontSize: boxSize.fontSize }}
             >
-              {beforeLink}
-              <a
-                href={WHY_LINK.href}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="whitespace-nowrap underline decoration-1 underline-offset-4"
-              >
-                {WHY_LINK.text}
-              </a>
-              {afterLink}
+              <StudioText text={WHY_TEXT} />
             </div>
           </div>
 

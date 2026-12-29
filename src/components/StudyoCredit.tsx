@@ -1,3 +1,5 @@
+import { STUDIO_URL } from "@/components/StudioText";
+
 interface StudyoCreditProps {
   /** Bilgisayardaki yeri — telefonda ana sayfada ortada, diğerlerinde sağda */
   desktop?: "home" | "game";
@@ -32,7 +34,7 @@ export function StudyoCredit({
     >
       <span className="font-planc text-[10px] font-[450] text-[#999] md:text-[9px]">created by</span>
       <a
-        href="https://www.artistudyo.com"
+        href={STUDIO_URL}
         target="_blank"
         rel="noopener noreferrer"
         aria-label="+Stüdyo"

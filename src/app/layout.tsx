@@ -15,10 +15,23 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+const TITLE = "Good Eye Club by Artı Stüdyo";
+const DESCRIPTION =
+  "We built five games to test your eye and make our obsession your problem too.";
+
+/** Paylaşım görseli: opengraph-image.jpg (açılış sahnesinden) */
 export const metadata: Metadata = {
-  title: "Good Eye Club by Artı Stüdyo",
-  description:
-    "We built five games to test your eye and make our obsession your problem too.",
+  metadataBase: new URL("https://goodeye.club"),
+  title: TITLE,
+  description: DESCRIPTION,
+  openGraph: {
+    type: "website",
+    url: "/",
+    siteName: "Good Eye Club",
+    title: TITLE,
+    description: DESCRIPTION,
+  },
+  twitter: { card: "summary_large_image" },
 };
 
 export default function RootLayout({
